@@ -50,3 +50,7 @@ endif()
 if(SPARROW_BUILD_SAMPLES)
     add_subdirectory(Sample)
 endif()
+
+if(BUILD_TESTING)
+    add_subdirectory(Tests)
+endif()

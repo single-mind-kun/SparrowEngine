@@ -1,0 +1,13 @@
+add_executable(sparrow_build_system_smoke
+    BuildSystemSmoke.cpp
+)
+
+target_compile_features(sparrow_build_system_smoke PRIVATE cxx_std_17)
+target_link_libraries(sparrow_build_system_smoke PRIVATE sparrow::platform)
+sparrow_enable_warnings(sparrow_build_system_smoke)
+
+add_test(
+    NAME sparrow.build-system-smoke
+    COMMAND sparrow_build_system_smoke
+)
+set_tests_properties(sparrow.build-system-smoke PROPERTIES LABELS "unit;smoke")

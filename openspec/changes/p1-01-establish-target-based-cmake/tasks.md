@@ -7,7 +7,7 @@
 
 ## 2. 第一方 Target 依赖
 
-- [ ] 2.1 将 Platform 的公共/私有 include、平台编译定义、GLFW、spdlog 和 `Vulkan::Vulkan` 迁移到 `sparrow_platform` usage requirements，新增 `sparrow::platform` alias，并通过单独构建 `sparrow_platform` 验证不依赖根全局 include 或定义
+- [x] 2.1 将 Platform 的公共/私有 include、平台编译定义、GLFW、spdlog 和 `Vulkan::Vulkan` 迁移到 `sparrow_platform` usage requirements，新增 `sparrow::platform` alias，并通过单独构建 `sparrow_platform` 验证不依赖根全局 include 或定义
 - [ ] 2.2 将 Core 的公共 include 和真实链接关系迁移到 `sparrow_core`，新增 `sparrow::core` alias，并通过单独构建 `sparrow_core` 验证其依赖闭包完整
 - [ ] 2.3 更新 Sandbox 使其显式链接实际使用的 alias target，删除根级全局 include 和 definition 后通过 Debug 构建验证现有 Sample 仍可编译链接
 

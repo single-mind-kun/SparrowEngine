@@ -92,4 +92,4 @@ Phase 1 仅在以下条件全部满足时完成：
 
 ## 8. 当前规划状态与下一步
 
-P1.C01–P1.C17 均应具备 proposal、delta spec、design 和 3～8 个可独立验证的 tasks。OpenSpec 全阶段评审通过后，按依赖顺序继续生成 P1.C02–P1.C17 的 Superpowers 详细实施计划；在这些计划获批前不开始实现。
+P1.C01–P1.C17 已具备 proposal、delta spec、design 和 3～8 个可独立验证的 tasks。每个 change 也已有独立的 Superpowers 测试先行实施计划，统一保存在 `docs/superpowers/plans/`；计划按 RED → GREEN → REFACTOR、完整验证和独立提交拆分。在计划评审获批前不开始实现，获批后从 P1.C01 起按依赖顺序逐 change apply、verify 和 archive。

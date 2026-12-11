@@ -1,17 +1,17 @@
-# Spec Delta
+# engine-build-system Specification
 
 ## Purpose
 
 为 SparrowEngine 提供可复现、可组合且可验证的标准构建入口，使各引擎模块能够通过显式 CMake target 依赖独立演进。
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: 标准 Windows 构建入口
 构建系统 SHALL 提供版本化的 CMake Presets，用于在 Windows x64 环境配置项目，并分别构建 Debug 和 Release 配置。
 
 #### Scenario: 配置 Windows 开发构建
 - **WHEN** 开发者在满足编译器和依赖要求的环境中运行版本化的 Windows configure preset
-- **THEN** CMake 在源码目录之外生成构建树，并成功生成 Debug 和 Release 可用的构建系统
+- **THEN** CMake 在项目内独立的、被版本控制忽略的构建树中生成构建系统，并成功生成 Debug 和 Release 可用的构建系统
 
 #### Scenario: 构建 Debug 配置
 - **WHEN** 开发者运行 Windows Debug build preset

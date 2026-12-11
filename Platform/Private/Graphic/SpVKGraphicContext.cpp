@@ -53,13 +53,13 @@ namespace spe{
         //1. 构建layers
         uint32_t availableLayerCount;
         CALL_VK(vkEnumerateInstanceLayerProperties(&availableLayerCount, nullptr));
-        VkLayerProperties availableLayers[availableLayerCount];
-        CALL_VK(vkEnumerateInstanceLayerProperties(&availableLayerCount, availableLayers));
+        std::vector<VkLayerProperties> availableLayers(availableLayerCount);
+        CALL_VK(vkEnumerateInstanceLayerProperties(&availableLayerCount, availableLayers.data()));
 
         uint32_t enableLayerCount = 0;
         const char* enableLayers[32];
         if(bShouldValidate){
-            if(!checkDeviceFeatures("Instance Layers", false, availableLayerCount, availableLayers,
+            if(!checkDeviceFeatures("Instance Layers", false, availableLayerCount, availableLayers.data(),
                                     ARRAY_SIZE(requestedLayers), requestedLayers,&enableLayerCount,enableLayers)){
                 return;
             }
@@ -69,8 +69,8 @@ namespace spe{
         //2. 构建extension
         uint32_t availableExtensionCount;
         CALL_VK(vkEnumerateInstanceExtensionProperties("", &availableExtensionCount, nullptr));
-        VkExtensionProperties availableExtension[availableExtensionCount];
-        CALL_VK(vkEnumerateInstanceExtensionProperties("", &availableExtensionCount, availableExtension));
+        std::vector<VkExtensionProperties> availableExtension(availableExtensionCount);
+        CALL_VK(vkEnumerateInstanceExtensionProperties("", &availableExtensionCount, availableExtension.data()));
 
         uint32_t glfwRequestedExtensionCount;
         const char** glfwRequestedExtension = glfwGetRequiredInstanceExtensions(&glfwRequestedExtensionCount);
@@ -95,41 +95,38 @@ namespace spe{
 
         uint32_t enableExtensionCount;
         const char* enableExtensions[32];
-        if(!checkDeviceFeatures("Instance Extension", true, availableExtensionCount, availableExtension,
+        if(!checkDeviceFeatures("Instance Extension", true, availableExtensionCount, availableExtension.data(),
                                 allRequestedExtensions.size(), allRequestedExtensions.data(),&enableExtensionCount,enableExtensions)){
             return;
         }
 
-        VkApplicationInfo applicationInfo = {
-            .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
-            .pNext = nullptr,
-            .pApplicationName = "Sparrow_Engine",
-            .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
-            .pEngineName = "None",
-            .engineVersion = VK_MAKE_VERSION(1, 0, 0),
-            .apiVersion = VK_API_VERSION_1_3
-        };
+        VkApplicationInfo applicationInfo{};
+        applicationInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+        applicationInfo.pNext = nullptr;
+        applicationInfo.pApplicationName = "Sparrow_Engine";
+        applicationInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0);
+        applicationInfo.pEngineName = "None";
+        applicationInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
+        applicationInfo.apiVersion = VK_API_VERSION_1_3;
 
-        VkDebugReportCallbackCreateInfoEXT debugReportCallbackInfoExt = {
-                .sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT,
-                .pNext = nullptr,
-                .flags = VK_DEBUG_REPORT_WARNING_BIT_EXT
+        VkDebugReportCallbackCreateInfoEXT debugReportCallbackInfoExt{};
+        debugReportCallbackInfoExt.sType = VK_STRUCTURE_TYPE_DEBUG_REPORT_CREATE_INFO_EXT;
+        debugReportCallbackInfoExt.pNext = nullptr;
+        debugReportCallbackInfoExt.flags = VK_DEBUG_REPORT_WARNING_BIT_EXT
                         | VK_DEBUG_REPORT_PERFORMANCE_WARNING_BIT_EXT
-                        | VK_DEBUG_REPORT_ERROR_BIT_EXT,
-                .pfnCallback = VkDebugReportCallback
-        };
+                        | VK_DEBUG_REPORT_ERROR_BIT_EXT;
+        debugReportCallbackInfoExt.pfnCallback = VkDebugReportCallback;
         //3. create instance
 
-        VkInstanceCreateInfo instanceInfo = {
-                .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-                .pNext = bShouldValidate ? &debugReportCallbackInfoExt : nullptr,
-                .flags = 0,
-                .pApplicationInfo = &applicationInfo,
-                .enabledLayerCount = enableLayerCount,
-                .ppEnabledLayerNames = enableLayerCount > 0 ? enableLayers : nullptr,
-                .enabledExtensionCount = enableExtensionCount,
-                .ppEnabledExtensionNames = enableExtensionCount > 0 ? enableExtensions : nullptr
-        };
+        VkInstanceCreateInfo instanceInfo{};
+        instanceInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+        instanceInfo.pNext = bShouldValidate ? &debugReportCallbackInfoExt : nullptr;
+        instanceInfo.flags = 0;
+        instanceInfo.pApplicationInfo = &applicationInfo;
+        instanceInfo.enabledLayerCount = enableLayerCount;
+        instanceInfo.ppEnabledLayerNames = enableLayerCount > 0 ? enableLayers : nullptr;
+        instanceInfo.enabledExtensionCount = enableExtensionCount;
+        instanceInfo.ppEnabledExtensionNames = enableExtensionCount > 0 ? enableExtensions : nullptr;
         CALL_VK(vkCreateInstance(&instanceInfo, nullptr,&mInstance));
 
         SpLogTrace("{0} : Instance : {1}", __FUNCTION__, (void*)mInstance);
@@ -155,8 +152,8 @@ namespace spe{
     void SpVKGraphicContext::SelectPhyDevice() {
         uint32_t phyDeviceCount;
         CALL_VK(vkEnumeratePhysicalDevices(mInstance, &phyDeviceCount, nullptr));
-        VkPhysicalDevice phyDevices[phyDeviceCount];
-        CALL_VK(vkEnumeratePhysicalDevices(mInstance, &phyDeviceCount, phyDevices));
+        std::vector<VkPhysicalDevice> phyDevices(phyDeviceCount);
+        CALL_VK(vkEnumeratePhysicalDevices(mInstance, &phyDeviceCount, phyDevices.data()));
 
         uint32_t maxScore = 0;
         uint32_t maxScorePhyDeviceIndex = 0;
@@ -171,8 +168,8 @@ namespace spe{
 
             uint32_t formatCount;
             CALL_VK(vkGetPhysicalDeviceSurfaceFormatsKHR(phyDevices[i], mSurface, &formatCount,nullptr));
-            VkSurfaceFormatKHR formats[formatCount];
-            CALL_VK(vkGetPhysicalDeviceSurfaceFormatsKHR(phyDevices[i], mSurface, &formatCount,formats));
+            std::vector<VkSurfaceFormatKHR> formats(formatCount);
+            CALL_VK(vkGetPhysicalDeviceSurfaceFormatsKHR(phyDevices[i], mSurface, &formatCount,formats.data()));
 
             for(int j = 0; j < formatCount; j++){
                 if(formats[j].format == VK_FORMAT_B8G8R8A8_UNORM && formats[j].colorSpace == VK_COLORSPACE_SRGB_NONLINEAR_KHR){
@@ -185,8 +182,8 @@ namespace spe{
             //query queue family
             uint32_t queueFamilyCount;
             vkGetPhysicalDeviceQueueFamilyProperties(phyDevices[i],&queueFamilyCount, nullptr);
-            VkQueueFamilyProperties queueFamilys[queueFamilyCount];
-            vkGetPhysicalDeviceQueueFamilyProperties(phyDevices[i],&queueFamilyCount, queueFamilys);
+            std::vector<VkQueueFamilyProperties> queueFamilys(queueFamilyCount);
+            vkGetPhysicalDeviceQueueFamilyProperties(phyDevices[i],&queueFamilyCount, queueFamilys.data());
 
             SpLogDebug("score    --->    : {0}", score);
             SpLogDebug("queue family     : {0}", queueFamilyCount);

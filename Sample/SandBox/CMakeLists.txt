@@ -1,5 +1,11 @@
-cmake_minimum_required(VERSION 3.26)
+add_executable(SandBox
+    Main.cpp
+)
 
-add_executable(SandBox Main.cpp)
-
-target_link_libraries(SandBox PRIVATE sparrow_core)
+target_compile_features(SandBox PRIVATE cxx_std_17)
+target_link_libraries(SandBox
+    PRIVATE
+        sparrow::core
+        sparrow::platform
+)
+sparrow_enable_warnings(SandBox)

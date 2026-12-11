@@ -19,6 +19,7 @@
 **Non-Goals:**
 
 - 不移动现有 C++ 文件或改变命名空间和公共 API。
+- 不重构 Vulkan 对象结构、所有权或公共 API；仅允许为实现 MSVC/C++17 可编译性而进行等价语义的源码兼容性调整（见 Decision 8）。
 - 不把 Vulkan 实现从 Platform 中拆出。
 - 不创建 Foundation、RHI、Resource 或 Toolchain target。
 - 不升级 C++ 标准，不引入新的包管理器或测试框架。
@@ -72,6 +73,18 @@
 新增一个极小测试可执行文件，只包含并链接 Core 与 Platform 公共入口，不创建窗口、Vulkan Instance 或设备。CTest 运行该程序并验证返回成功，从而同时验证：测试注册、公共 include 传播、target alias 和运行时输出路径。
 
 本 change 不引入第三方单元测试框架；正式单元测试基础设施在后续 Foundation change 中选择，避免为一个 smoke test提前锁定框架。
+
+### 8. 最小源码兼容性修复（已批准的范围扩展）
+
+实施 Task 1 的构建验证时发现，现有 `Platform/Private/Graphic` 下的 Vulkan 源码使用了 MSVC/C++17 不支持的语言特性：59 处 C++20 指定初始化器（`.field = value`）和 8 处 C 风格变长数组。基线根脚本同样声明 C++17，因此基线在 MSVC 下本就无法构建。
+
+经人工批准，本 change 允许对所涉 Vulkan 实现文件做**仅限语法层**的最小修改：
+
+- 变长数组改为 `std::vector<T>`，并把需要指针的位置改为 `.data()`。
+- 指定初始化器改为先零初始化、再逐字段赋值；字段取值与初始化顺序保持等价。
+- 不改变对象结构、所有权、函数签名、控制流或 Vulkan 调用顺序。
+
+该扩展不改变本 change 的公共接口、依赖方向或验收范围，只为使既定的 MSVC/C++17 构建入口和后续构建验收可达成。
 
 ## Risks / Trade-offs
 

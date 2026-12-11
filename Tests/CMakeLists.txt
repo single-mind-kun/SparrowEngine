@@ -24,3 +24,21 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckNoGlobalBuildCommands.cmake
 )
 set_tests_properties(sparrow.no-global-build-commands PROPERTIES LABELS "architecture;smoke")
+
+add_executable(sparrow_foundation_headers
+    Foundation/FoundationHeaderTests.cpp
+    TestSupport/TestMain.cpp
+)
+
+target_compile_features(sparrow_foundation_headers PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_headers
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_headers)
+
+add_test(
+    NAME foundation.headers
+    COMMAND sparrow_foundation_headers
+)
+set_tests_properties(foundation.headers PROPERTIES LABELS "unit;smoke")

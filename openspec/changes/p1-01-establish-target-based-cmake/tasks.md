@@ -3,7 +3,7 @@
 ## 1. 项目级构建入口
 
 - [ ] 1.1 重构根 `CMakeLists.txt`，加入 `BUILD_TESTING`、`SPARROW_BUILD_SAMPLES`、`SPARROW_BUILD_EDITOR`、现代输出目录和按选项编排的子目录，并通过一次无源码树写入的 CMake configure 验证配置成功
-- [ ] 1.2 新增版本化 `CMakePresets.json`，定义 `windows-msvc` configure preset 以及 Debug/Release build 和 test presets，并通过 `cmake --list-presets` 验证所有约定名称可见
+- [x] 1.2 新增版本化 `CMakePresets.json`，定义 `windows-msvc` configure preset 以及 Debug/Release build 和 test presets，并通过 `cmake --list-presets` 验证所有约定名称可见
 
 ## 2. 第一方 Target 依赖
 

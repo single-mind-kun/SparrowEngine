@@ -721,9 +721,9 @@ Expected:
 - PowerShell 检查不抛出异常。
 - CTest 输出 `Total Tests: 0`。
 
-- [ ] **Step 6: 标记 OpenSpec 任务 1.1、3.1、3.2 完成并提交**
+- [ ] **Step 6: 标记 OpenSpec 任务 1.1、3.1、3.2、2.3 完成并提交**
 
-将 `tasks.md` 中任务 `1.1`、`3.1`、`3.2` 改为 `[x]`。
+将 `tasks.md` 中任务 `1.1`、`3.1`、`3.2`、`2.3` 改为 `[x]`。
 
 ```powershell
 git add CMakeLists.txt Tests/CMakeLists.txt Tests/CMake/CheckNoGlobalBuildCommands.cmake openspec/changes/p1-01-establish-target-based-cmake/tasks.md

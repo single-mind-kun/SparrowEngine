@@ -18,7 +18,7 @@
 
 ## 4. 集成验证
 
-- [ ] 4.1 使用标准 presets 完成 Windows x64 Debug 和 Release 构建及测试，确认产物分别位于 `bin/<Config>`、`lib/<Config>`，并确认缺失必需依赖时配置路径由 `find_package(... REQUIRED)` 提供明确诊断
+- [x] 4.1 使用标准 presets 完成 Windows x64 Debug 和 Release 构建及测试，确认产物分别位于 `bin/<Config>`、`lib/<Config>`，并确认缺失必需依赖时配置路径由 `find_package(... REQUIRED)` 提供明确诊断
 
 ## Workflow follow-up
 

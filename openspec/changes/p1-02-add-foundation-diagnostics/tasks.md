@@ -2,8 +2,8 @@
 
 ## 1. Foundation 边界与错误模型
 
-- [ ] 1.1 创建 `sparrow_foundation` target、Public/Private 目录和公共头独立编译测试，验证只链接 STL 即可构建
-- [ ] 1.2 以失败测试先行实现 Error/ErrorCode 和 `Result<T>`/无值 Result，验证成功、错误、移动值和错误上下文用例
+- [x] 1.1 创建 `sparrow_foundation` target、Public/Private 目录和公共头独立编译测试，验证只链接 STL 即可构建
+- [x] 1.2 以失败测试先行实现 Error/ErrorCode 和 `Result<T>`/无值 Result，验证成功、错误、移动值和错误上下文用例
 
 ## 2. 日志与断言
 

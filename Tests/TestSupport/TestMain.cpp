@@ -3,6 +3,8 @@
 #include <cstdio>
 #include <vector>
 
+int main() { return sparrow::test::RunAll(); }
+
 namespace sparrow::test {
 namespace {
 struct Entry {

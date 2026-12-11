@@ -27,7 +27,6 @@ set_tests_properties(sparrow.no-global-build-commands PROPERTIES LABELS "archite
 
 add_executable(sparrow_foundation_headers
     Foundation/FoundationHeaderTests.cpp
-    TestSupport/TestMain.cpp
 )
 
 target_compile_features(sparrow_foundation_headers PRIVATE cxx_std_17)
@@ -42,3 +41,21 @@ add_test(
     COMMAND sparrow_foundation_headers
 )
 set_tests_properties(foundation.headers PROPERTIES LABELS "unit;smoke")
+
+add_executable(sparrow_foundation_tests
+    Foundation/ResultTests.cpp
+    TestSupport/TestMain.cpp
+)
+
+target_compile_features(sparrow_foundation_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_tests)
+
+add_test(
+    NAME foundation.result
+    COMMAND sparrow_foundation_tests
+)
+set_tests_properties(foundation.result PROPERTIES LABELS "unit;smoke")

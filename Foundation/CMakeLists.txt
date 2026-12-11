@@ -1,5 +1,6 @@
 add_library(sparrow_foundation STATIC
     Private/Foundation.cpp
+    Private/Log.cpp
 )
 add_library(sparrow::foundation ALIAS sparrow_foundation)
 
@@ -8,6 +9,7 @@ target_sources(sparrow_foundation
         Public/Sparrow/Foundation/Error.h
         Public/Sparrow/Foundation/Result.h
         Public/Sparrow/Foundation/Log.h
+        Public/Sparrow/Foundation/SourceLocation.h
 )
 
 target_compile_features(sparrow_foundation PUBLIC cxx_std_17)
@@ -17,4 +19,5 @@ target_include_directories(sparrow_foundation
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Public>"
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/Private"
+        "${CMAKE_SOURCE_DIR}/Platform/External"
 )

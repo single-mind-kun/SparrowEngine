@@ -59,3 +59,21 @@ add_test(
     COMMAND sparrow_foundation_tests
 )
 set_tests_properties(foundation.result PROPERTIES LABELS "unit;smoke")
+
+add_executable(sparrow_foundation_log_tests
+    Foundation/LogTests.cpp
+    TestSupport/TestMain.cpp
+)
+
+target_compile_features(sparrow_foundation_log_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_log_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_log_tests)
+
+add_test(
+    NAME foundation.log
+    COMMAND sparrow_foundation_log_tests
+)
+set_tests_properties(foundation.log PROPERTIES LABELS "unit")

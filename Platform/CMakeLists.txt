@@ -40,6 +40,7 @@ find_package(Vulkan REQUIRED)
 
 target_link_libraries(sparrow_platform
     PUBLIC
+        sparrow::foundation
         Vulkan::Vulkan
     PRIVATE
         glfw

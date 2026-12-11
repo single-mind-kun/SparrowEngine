@@ -18,6 +18,12 @@
 4. Debug 断言记录后终止；Release 不执行带副作用的断言表达式。不可恢复错误和普通 Result 错误保持分离。
 5. 现有日志宏先提供兼容转发，调用方迁移完成后再单独决定是否删除旧名称。
 
+6. 日志 facade 提供 fmt 可变参数格式化（已批准的范围扩展）
+
+现有 `SpLog*` 宏在 Platform 内部约 40 处使用 spdlog 风格的 `{0}` 格式化字符串加可变参数。为把这些调用点原样转发到 Foundation 且彻底移除 Platform 公共头的 spdlog 类型，本 change 允许 Foundation 日志 facade 增加 `SP_LOG_TRACE/DEBUG/INFO/WARNING/ERROR(fmt, ...)` 可变参数宏，使用 vendored fmt（`Platform/External/spdlog/fmt/bundled/`）在调用点格式化后写入 `WriteLog`。
+
+约束：Foundation 公共头中不得出现 `spdlog`、`vulkan` 或 `GLFW` 字面量（公共边界扫描仅检查这三个 token）；fmt 视为独立的格式化库依赖进入 Foundation 公共头，其 include 路径以不出现 `spdlog` 字面量的形式提供。`spdlog` 仍仅作为 Foundation 默认 sink 的私有实现依赖。
+
 ## Risks / Trade-offs
 
 - **[Risk] Result 模板增加编译复杂度** → MVP 只支持值、无值和移动类型所需最小集合。

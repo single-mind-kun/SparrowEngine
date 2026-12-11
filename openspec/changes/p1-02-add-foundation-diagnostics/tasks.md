@@ -12,5 +12,5 @@
 
 ## 3. 迁移与门禁
 
-- [ ] 3.1 把现有 `SpLog` 实现和调用迁移到 Foundation facade，保留兼容宏并验证 Platform/Core/Sandbox 全部构建
-- [ ] 3.2 运行 Foundation 单元测试、公共头泄漏扫描、Debug/Release 构建和 OpenSpec strict validation，确认全部通过
+- [x] 3.1 把现有 `SpLog` 实现和调用迁移到 Foundation facade，保留兼容宏并验证 Platform/Core/Sandbox 全部构建
+- [x] 3.2 运行 Foundation 单元测试、公共头泄漏扫描、Debug/Release 构建和 OpenSpec strict validation，确认全部通过

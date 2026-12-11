@@ -11,4 +11,9 @@ target_include_directories(sparrow_core
         "${CMAKE_CURRENT_SOURCE_DIR}/Private"
 )
 
+target_link_libraries(sparrow_core
+    PUBLIC
+        sparrow::foundation
+)
+
 sparrow_enable_warnings(sparrow_core)

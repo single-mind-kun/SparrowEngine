@@ -5,6 +5,8 @@ add_library(sparrow_foundation STATIC
 )
 add_library(sparrow::foundation ALIAS sparrow_foundation)
 
+sparrow_enable_warnings(sparrow_foundation)
+
 target_sources(sparrow_foundation
     PUBLIC
         Public/Sparrow/Foundation/Error.h

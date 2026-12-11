@@ -3,7 +3,11 @@ add_executable(sparrow_build_system_smoke
 )
 
 target_compile_features(sparrow_build_system_smoke PRIVATE cxx_std_17)
-target_link_libraries(sparrow_build_system_smoke PRIVATE sparrow::platform)
+target_link_libraries(sparrow_build_system_smoke
+    PRIVATE
+        sparrow::core
+        sparrow::platform
+)
 sparrow_enable_warnings(sparrow_build_system_smoke)
 
 add_test(

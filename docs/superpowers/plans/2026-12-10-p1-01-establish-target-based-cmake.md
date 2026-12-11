@@ -41,6 +41,10 @@
 - Create: `cmake/SparrowWarnings.cmake`
 - Modify: `.gitignore`
 - Modify: `CMakeLists.txt`
+- Modify: `Platform/Private/Graphic/SpVKGraphicContext.cpp`
+- Modify: `Platform/Private/Graphic/SpVKDevice.cpp`
+- Modify: `Platform/Private/Graphic/SpVKSwapchain.cpp`
+- Modify: `openspec/changes/p1-01-establish-target-based-cmake/design.md`
 - Modify: `openspec/changes/p1-01-establish-target-based-cmake/tasks.md`
 
 - [ ] **Step 1: 运行 Preset 缺失探针**
@@ -213,6 +217,22 @@ if(SPARROW_BUILD_SAMPLES)
 endif()
 ```
 
+- [ ] **Step 5b: 最小源码兼容性修复（已批准的范围扩展）**
+
+现有 Vulkan 源码使用了 MSVC/C++17 不支持的特性，导致 Debug 构建失败。按 `design.md` Decision 8 做仅限语法层的等价修改：
+
+- 将 `VkLayerProperties availableLayers[availableLayerCount];` 等 8 处变长数组改为 `std::vector<T> name(count);`；把作为输出缓冲的实参改为 `name.data()`。
+- 将所有 `.field = value` 指定初始化器改为先 `T info{};` 零初始化、再逐字段赋值；多处结构体实例使用独立变量或局部 lambda。字段取值、条件和 Vulkan 调用顺序必须与修改前等价。
+- 不修改公共头文件、函数签名、对象所有权或控制流。
+
+Run:
+
+```powershell
+cmake --build --preset windows-msvc-debug
+```
+
+Expected: 构建 exit code 0，无 C7555 或 C2131 编译错误。
+
 - [ ] **Step 6: 验证 Preset、配置和 Debug 构建**
 
 Run:
@@ -237,7 +257,15 @@ Expected:
 
 在 `openspec/changes/p1-01-establish-target-based-cmake/tasks.md` 中仅将任务 `1.2` 改为 `[x]`，任务 `1.1` 要等全局设置移除后再完成。
 
+按以下三个小提交记录本 Task：
+
 ```powershell
+git add openspec/changes/p1-01-establish-target-based-cmake/design.md docs/superpowers/plans/2026-12-10-p1-01-establish-target-based-cmake.md
+git commit -m "docs: record approved source compatibility scope"
+
+git add Platform/Private/Graphic/SpVKGraphicContext.cpp Platform/Private/Graphic/SpVKDevice.cpp Platform/Private/Graphic/SpVKSwapchain.cpp
+git commit -m "fix: make platform sources MSVC C++17 compatible"
+
 git add .gitignore CMakePresets.json cmake/SparrowWarnings.cmake CMakeLists.txt openspec/changes/p1-01-establish-target-based-cmake/tasks.md
 git commit -m "build: add standard Windows CMake presets"
 ```

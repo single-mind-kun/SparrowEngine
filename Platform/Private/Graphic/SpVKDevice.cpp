@@ -46,51 +46,45 @@ namespace spe{
             graphicQueuePriorities.insert(graphicQueuePriorities.end(), presentQueuePriorities.begin(), presentQueuePriorities.end());
         }
 
-        VkDeviceQueueCreateInfo queueInfos[2] = {
-                {
-                    .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-                    .pNext = nullptr,
-                    .flags = 0,
-                    .queueFamilyIndex = static_cast<uint32_t>(graphicQueueFamilyInfo.queueFamilyIndex),
-                    .queueCount = sameQueueCount,
-                    .pQueuePriorities = graphicQueuePriorities.data()
-                }
-        };
+        VkDeviceQueueCreateInfo queueInfos[2] = {};
+        queueInfos[0].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+        queueInfos[0].pNext = nullptr;
+        queueInfos[0].flags = 0;
+        queueInfos[0].queueFamilyIndex = static_cast<uint32_t>(graphicQueueFamilyInfo.queueFamilyIndex);
+        queueInfos[0].queueCount = sameQueueCount;
+        queueInfos[0].pQueuePriorities = graphicQueuePriorities.data();
 
         if(!bSameQueueFamilyIndex){
-            queueInfos[1] = {
-                    .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-                    .pNext = nullptr,
-                    .flags = 0,
-                    .queueFamilyIndex = static_cast<uint32_t>(presentQueueFamilyInfo.queueFamilyIndex),
-                    .queueCount = presentQueueCount,
-                    .pQueuePriorities = presentQueuePriorities.data()
-            };
+            queueInfos[1].sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+            queueInfos[1].pNext = nullptr;
+            queueInfos[1].flags = 0;
+            queueInfos[1].queueFamilyIndex = static_cast<uint32_t>(presentQueueFamilyInfo.queueFamilyIndex);
+            queueInfos[1].queueCount = presentQueueCount;
+            queueInfos[1].pQueuePriorities = presentQueuePriorities.data();
         }
 
         uint32_t availableExtensionCount;
         CALL_VK(vkEnumerateDeviceExtensionProperties(context->GetPhysicalDevice(),"",&availableExtensionCount, nullptr));
-        VkExtensionProperties availableExtensions[availableExtensionCount];
-        CALL_VK(vkEnumerateDeviceExtensionProperties(context->GetPhysicalDevice(), "", &availableExtensionCount, availableExtensions));
+        std::vector<VkExtensionProperties> availableExtensions(availableExtensionCount);
+        CALL_VK(vkEnumerateDeviceExtensionProperties(context->GetPhysicalDevice(), "", &availableExtensionCount, availableExtensions.data()));
         uint32_t enableExtensionCount;
         const char* enableExtensions[32];
-        if(!checkDeviceFeatures("Device Extension", true, availableExtensionCount, availableExtensions,
+        if(!checkDeviceFeatures("Device Extension", true, availableExtensionCount, availableExtensions.data(),
                 ARRAY_SIZE(requestExtensions), requestExtensions, &enableExtensionCount, enableExtensions)){
             return;
         }
 
-        VkDeviceCreateInfo deviceInfo = {
-                .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-                .pNext = nullptr,
-                .flags = 0,
-                .queueCreateInfoCount = static_cast<uint32_t>(bSameQueueFamilyIndex ? 1 : 2),
-                .pQueueCreateInfos = queueInfos,
-                .enabledLayerCount = 0,
-                .ppEnabledLayerNames = nullptr,
-                .enabledExtensionCount = enableExtensionCount,
-                .ppEnabledExtensionNames = enableExtensionCount > 0 ? enableExtensions : nullptr,
-                .pEnabledFeatures = nullptr
-        };
+        VkDeviceCreateInfo deviceInfo{};
+        deviceInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+        deviceInfo.pNext = nullptr;
+        deviceInfo.flags = 0;
+        deviceInfo.queueCreateInfoCount = static_cast<uint32_t>(bSameQueueFamilyIndex ? 1 : 2);
+        deviceInfo.pQueueCreateInfos = queueInfos;
+        deviceInfo.enabledLayerCount = 0;
+        deviceInfo.ppEnabledLayerNames = nullptr;
+        deviceInfo.enabledExtensionCount = enableExtensionCount;
+        deviceInfo.ppEnabledExtensionNames = enableExtensionCount > 0 ? enableExtensions : nullptr;
+        deviceInfo.pEnabledFeatures = nullptr;
         CALL_VK(vkCreateDevice(context->GetPhysicalDevice(),&deviceInfo,nullptr, &mDevice));
         SpLogTrace("VkDevice: {0}", (void*)mDevice);
 

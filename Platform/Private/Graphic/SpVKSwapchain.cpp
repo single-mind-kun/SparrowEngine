@@ -44,26 +44,25 @@ namespace spe{
 
         std::shared_ptr<VkSwapchainKHR> sOldSwapchain = std::make_shared<VkSwapchainKHR>(mSwapchain);
 
-        VkSwapchainCreateInfoKHR swapchainInfo = {
-                .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
-                .pNext = nullptr,
-                .flags = 0,
-                .surface = mContext->GetSurface(),
-                .minImageCount = imageCount,
-                .imageFormat = mSurfaceInfo.surfaceFormat.format,
-                .imageColorSpace = mSurfaceInfo.surfaceFormat.colorSpace,
-                .imageExtent = mSurfaceInfo.capabilities.currentExtent,
-                .imageArrayLayers = 1,
-                .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT,
-                .imageSharingMode = imageSharingMode,
-                .queueFamilyIndexCount = queueFamilyIndexCount,
-                .pQueueFamilyIndices = queueFamilyIndices,
-                .preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR,
-                .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
-                .presentMode = mSurfaceInfo.presentMode,
-                .clipped = VK_FALSE,
-                .oldSwapchain = *sOldSwapchain.get()
-        };
+        VkSwapchainCreateInfoKHR swapchainInfo{};
+        swapchainInfo.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+        swapchainInfo.pNext = nullptr;
+        swapchainInfo.flags = 0;
+        swapchainInfo.surface = mContext->GetSurface();
+        swapchainInfo.minImageCount = imageCount;
+        swapchainInfo.imageFormat = mSurfaceInfo.surfaceFormat.format;
+        swapchainInfo.imageColorSpace = mSurfaceInfo.surfaceFormat.colorSpace;
+        swapchainInfo.imageExtent = mSurfaceInfo.capabilities.currentExtent;
+        swapchainInfo.imageArrayLayers = 1;
+        swapchainInfo.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        swapchainInfo.imageSharingMode = imageSharingMode;
+        swapchainInfo.queueFamilyIndexCount = queueFamilyIndexCount;
+        swapchainInfo.pQueueFamilyIndices = queueFamilyIndices;
+        swapchainInfo.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+        swapchainInfo.compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+        swapchainInfo.presentMode = mSurfaceInfo.presentMode;
+        swapchainInfo.clipped = VK_FALSE;
+        swapchainInfo.oldSwapchain = *sOldSwapchain.get();
         VkResult ret = vkCreateSwapchainKHR(mDevice->GetDevice(), &swapchainInfo, nullptr, &mSwapchain);
         if(ret != VK_SUCCESS){
             SpLogError("{0} : {1}", __FUNCTION__, vk_result_string(ret));
@@ -93,8 +92,8 @@ namespace spe{
             SpLogError("{0}, num of surface format is 0", __FUNCTION__);
             return;
         }
-        VkSurfaceFormatKHR formats[formatCount];
-        CALL_VK(vkGetPhysicalDeviceSurfaceFormatsKHR(mContext->GetPhysicalDevice(), mContext->GetSurface(), &formatCount, formats));
+        std::vector<VkSurfaceFormatKHR> formats(formatCount);
+        CALL_VK(vkGetPhysicalDeviceSurfaceFormatsKHR(mContext->GetPhysicalDevice(), mContext->GetSurface(), &formatCount, formats.data()));
         uint32_t formatIndex = -1;
         for(int i = 0; i < formatCount; i++){
             if(formats[i].format == settings.surfaceFormat && formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR){
@@ -115,9 +114,9 @@ namespace spe{
             SpLogError("{0}, number of surface present mode is 0.", __FUNCTION__);
             return;
         }
-        VkPresentModeKHR presentModes[presentModeCount];
+        std::vector<VkPresentModeKHR> presentModes(presentModeCount);
         CALL_VK(vkGetPhysicalDeviceSurfacePresentModesKHR(mContext->GetPhysicalDevice(), mContext->GetSurface(), &presentModeCount,
-                                                          presentModes));
+                                                          presentModes.data()));
         uint32_t presentModeIndex = -1;
         for(int i = 0; i < presentModeCount; i++){
             if(presentModes[i] == settings.presentMode){

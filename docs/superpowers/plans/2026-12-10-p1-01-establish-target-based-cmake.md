@@ -577,19 +577,19 @@ set(first_party_cmake_files
     "${SPARROW_SOURCE_DIR}/Tests/CMakeLists.txt"
 )
 
-set(forbidden_commands
-    "include_directories("
-    "link_directories("
-    "link_libraries("
-    "add_definitions("
+# Match only directory-scoped commands at the start of a line, so target_*
+# commands (target_include_directories, target_link_libraries, ...) do not
+# trigger false positives from substring matching.
+set(forbidden_command_pattern
+    "^[ \t]*(include_directories|link_directories|link_libraries|add_definitions)[ \t]*\\("
 )
 
 foreach(cmake_file IN LISTS first_party_cmake_files)
-    file(READ "${cmake_file}" cmake_contents)
-    foreach(forbidden_command IN LISTS forbidden_commands)
-        string(FIND "${cmake_contents}" "${forbidden_command}" forbidden_index)
-        if(NOT forbidden_index EQUAL -1)
-            message(FATAL_ERROR "${cmake_file} contains forbidden command: ${forbidden_command}")
+    file(STRINGS "${cmake_file}" cmake_lines)
+    foreach(cmake_line IN LISTS cmake_lines)
+        string(REGEX MATCH "${forbidden_command_pattern}" forbidden_match "${cmake_line}")
+        if(NOT forbidden_match STREQUAL "")
+            message(FATAL_ERROR "${cmake_file} contains forbidden command: ${forbidden_match}")
         endif()
     endforeach()
 endforeach()

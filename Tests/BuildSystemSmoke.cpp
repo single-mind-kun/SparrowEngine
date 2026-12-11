@@ -10,5 +10,8 @@ static_assert(VK_HEADER_VERSION > 0);
 
 int main()
 {
+    // Compat compile check: the legacy SpLog macro still compiles and routes
+    // through the Foundation facade (the brief's Task 5 Step 1 compile test).
+    SpLogInfo("compat message");
     return 0;
 }

@@ -39,6 +39,11 @@ spdlog::logger& DefaultLogger() {
     static spdlog::logger logger(
         "sparrow",
         std::make_shared<spdlog::sinks::stderr_color_sink_mt>());
+    // Keep the backend level-neutral so the facade's MinimumLevel() filter in
+    // WriteLog is the single source of truth for which records are emitted.
+    // Otherwise the default backend level (info) would silently drop Trace and
+    // Debug records even after the facade minimum is lowered to Trace.
+    logger.set_level(spdlog::level::trace);
     return logger;
 }
 

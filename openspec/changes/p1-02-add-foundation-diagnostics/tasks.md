@@ -8,7 +8,7 @@
 ## 2. 日志与断言
 
 - [x] 2.1 以 Fake Sink 测试先行实现 LogLevel、源位置、格式化日志和级别过滤，验证 Public API 不出现 spdlog 类型
-- [ ] 2.2 实现 Debug 断言、不可达入口和 Release 无副作用约束，并用 death test/编译测试验证策略
+- [x] 2.2 实现 Debug 断言、不可达入口和 Release 无副作用约束，并用 death test/编译测试验证策略
 
 ## 3. 迁移与门禁
 

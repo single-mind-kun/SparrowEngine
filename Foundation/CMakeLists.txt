@@ -1,6 +1,7 @@
 add_library(sparrow_foundation STATIC
     Private/Foundation.cpp
     Private/Log.cpp
+    Private/Assert.cpp
 )
 add_library(sparrow::foundation ALIAS sparrow_foundation)
 
@@ -10,6 +11,7 @@ target_sources(sparrow_foundation
         Public/Sparrow/Foundation/Result.h
         Public/Sparrow/Foundation/Log.h
         Public/Sparrow/Foundation/SourceLocation.h
+        Public/Sparrow/Foundation/Assert.h
 )
 
 target_compile_features(sparrow_foundation PUBLIC cxx_std_17)

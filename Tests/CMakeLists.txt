@@ -77,3 +77,47 @@ add_test(
     COMMAND sparrow_foundation_log_tests
 )
 set_tests_properties(foundation.log PROPERTIES LABELS "unit")
+
+# Assertion policy: the death probe only makes sense in Debug, where SP_ASSERT
+# aborts (nonzero exit). CTest is told to expect failure (WILL_FAIL TRUE), so a
+# crashing probe counts as a pass. The release probe only runs in Release, where
+# SP_ASSERT is unevaluated and sideEffects must stay 0. Each test is registered
+# only for the single configuration it validates via the CONFIGURATIONS keyword,
+# so neither is run (and neither can spuriously fail) under the other config.
+
+add_executable(sparrow_assert_death_probe
+    Foundation/AssertDeathProbe.cpp
+)
+target_compile_features(sparrow_assert_death_probe PRIVATE cxx_std_17)
+target_link_libraries(sparrow_assert_death_probe
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_assert_death_probe)
+
+add_test(
+    NAME foundation.assert.death
+    COMMAND sparrow_assert_death_probe
+    CONFIGURATIONS Debug
+)
+set_tests_properties(foundation.assert.death PROPERTIES
+    WILL_FAIL TRUE
+    LABELS "assert"
+)
+
+add_executable(sparrow_assert_release_tests
+    Foundation/AssertReleaseTests.cpp
+)
+target_compile_features(sparrow_assert_release_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_assert_release_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_assert_release_tests)
+
+add_test(
+    NAME foundation.assert.release
+    COMMAND sparrow_assert_release_tests
+    CONFIGURATIONS Release
+)
+set_tests_properties(foundation.assert.release PROPERTIES LABELS "assert")

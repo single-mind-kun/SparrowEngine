@@ -55,12 +55,16 @@ void SetMinimumLogLevel(LogLevel level) {
 }
 
 void WriteLog(const LogRecord& record) {
-    std::lock_guard<std::mutex> lock(LogMutex());
-    if (record.level < MinimumLevel()) {
-        return;
+    LogSink sink;
+    {
+        std::lock_guard<std::mutex> lock(LogMutex());
+        if (record.level < MinimumLevel()) {
+            return;
+        }
+        sink = CurrentSink();
     }
-    if (CurrentSink()) {
-        CurrentSink()(record);
+    if (sink) {
+        sink(record);
         return;
     }
     DefaultLogger().log(

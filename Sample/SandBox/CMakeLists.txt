@@ -7,5 +7,6 @@ target_link_libraries(SandBox
     PRIVATE
         sparrow::core
         sparrow::platform
+        sparrow::foundation
 )
 sparrow_enable_warnings(SandBox)

@@ -22,6 +22,7 @@ foreach(config_name IN ITEMS Debug Release RelWithDebInfo MinSizeRel)
     set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${config_name_upper} "${CMAKE_BINARY_DIR}/lib/${config_name}")
 endforeach()
 
+add_subdirectory(Foundation)
 add_subdirectory(Platform)
 add_subdirectory(Core)
 

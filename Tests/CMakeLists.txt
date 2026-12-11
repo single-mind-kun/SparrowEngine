@@ -24,3 +24,100 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckNoGlobalBuildCommands.cmake
 )
 set_tests_properties(sparrow.no-global-build-commands PROPERTIES LABELS "architecture;smoke")
+
+add_executable(sparrow_foundation_headers
+    Foundation/FoundationHeaderTests.cpp
+)
+
+target_compile_features(sparrow_foundation_headers PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_headers
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_headers)
+
+add_test(
+    NAME foundation.headers
+    COMMAND sparrow_foundation_headers
+)
+set_tests_properties(foundation.headers PROPERTIES LABELS "unit;smoke")
+
+add_executable(sparrow_foundation_tests
+    Foundation/ResultTests.cpp
+    TestSupport/TestMain.cpp
+)
+
+target_compile_features(sparrow_foundation_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_tests)
+
+add_test(
+    NAME foundation.result
+    COMMAND sparrow_foundation_tests
+)
+set_tests_properties(foundation.result PROPERTIES LABELS "unit;smoke")
+
+add_executable(sparrow_foundation_log_tests
+    Foundation/LogTests.cpp
+    TestSupport/TestMain.cpp
+)
+
+target_compile_features(sparrow_foundation_log_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_foundation_log_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_foundation_log_tests)
+
+add_test(
+    NAME foundation.log
+    COMMAND sparrow_foundation_log_tests
+)
+set_tests_properties(foundation.log PROPERTIES LABELS "unit")
+
+# Assertion policy: the death probe only makes sense in Debug, where SP_ASSERT
+# aborts (nonzero exit). CTest is told to expect failure (WILL_FAIL TRUE), so a
+# crashing probe counts as a pass. The release probe only runs in Release, where
+# SP_ASSERT is unevaluated and sideEffects must stay 0. Each test is registered
+# only for the single configuration it validates via the CONFIGURATIONS keyword,
+# so neither is run (and neither can spuriously fail) under the other config.
+
+add_executable(sparrow_assert_death_probe
+    Foundation/AssertDeathProbe.cpp
+)
+target_compile_features(sparrow_assert_death_probe PRIVATE cxx_std_17)
+target_link_libraries(sparrow_assert_death_probe
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_assert_death_probe)
+
+add_test(
+    NAME foundation.assert.death
+    COMMAND sparrow_assert_death_probe
+    CONFIGURATIONS Debug
+)
+set_tests_properties(foundation.assert.death PROPERTIES
+    WILL_FAIL TRUE
+    LABELS "assert"
+)
+
+add_executable(sparrow_assert_release_tests
+    Foundation/AssertReleaseTests.cpp
+)
+target_compile_features(sparrow_assert_release_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_assert_release_tests
+    PRIVATE
+        sparrow::foundation
+)
+sparrow_enable_warnings(sparrow_assert_release_tests)
+
+add_test(
+    NAME foundation.assert.release
+    COMMAND sparrow_assert_release_tests
+    CONFIGURATIONS Release
+)
+set_tests_properties(foundation.assert.release PROPERTIES LABELS "assert")

@@ -2,6 +2,7 @@
 #define SP_VK_COMMON_H
 
 
+#include "SpEngine.h"
 #include "SpLog.h"
 #include <vulkan/vulkan.h>
 

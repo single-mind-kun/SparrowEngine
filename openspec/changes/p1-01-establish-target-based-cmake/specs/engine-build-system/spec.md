@@ -11,7 +11,7 @@
 
 #### Scenario: 配置 Windows 开发构建
 - **WHEN** 开发者在满足编译器和依赖要求的环境中运行版本化的 Windows configure preset
-- **THEN** CMake 在源码目录之外生成构建树，并成功生成 Debug 和 Release 可用的构建系统
+- **THEN** CMake 在项目内独立的、被版本控制忽略的构建树中生成构建系统，并成功生成 Debug 和 Release 可用的构建系统
 
 #### Scenario: 构建 Debug 配置
 - **WHEN** 开发者运行 Windows Debug build preset

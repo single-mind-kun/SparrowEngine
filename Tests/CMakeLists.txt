@@ -187,3 +187,42 @@ target_link_libraries(sparrow_platform_contract_consumer PRIVATE sparrow::founda
 sparrow_enable_warnings(sparrow_platform_contract_consumer)
 add_test(NAME platform.contract-consumer COMMAND sparrow_platform_contract_consumer)
 set_tests_properties(platform.contract-consumer PROPERTIES LABELS "unit")
+
+# --- GLFW window backend (P1.C04): Fake-based CPU unit tests + real smoke ---
+
+add_executable(sparrow_platform_glfw_runtime
+    Platform/GlfwRuntimeTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_platform_glfw_runtime PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_glfw_runtime PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Private"
+    "${CMAKE_SOURCE_DIR}/Platform/External/glfw/include"
+)
+target_link_libraries(sparrow_platform_glfw_runtime PRIVATE sparrow::platform)
+sparrow_enable_warnings(sparrow_platform_glfw_runtime)
+add_test(NAME platform.glfw-runtime COMMAND sparrow_platform_glfw_runtime)
+set_tests_properties(platform.glfw-runtime PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_glfw_window
+    Platform/GlfwWindowTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_platform_glfw_window PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_glfw_window PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Private"
+    "${CMAKE_SOURCE_DIR}/Platform/External/glfw/include"
+)
+target_link_libraries(sparrow_platform_glfw_window PRIVATE sparrow::platform)
+sparrow_enable_warnings(sparrow_platform_glfw_window)
+add_test(NAME platform.glfw-window COMMAND sparrow_platform_glfw_window)
+set_tests_properties(platform.glfw-window PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_glfw_smoke
+    Platform/GlfwWindowSmoke.cpp
+)
+target_compile_features(sparrow_platform_glfw_smoke PRIVATE cxx_std_17)
+target_link_libraries(sparrow_platform_glfw_smoke PRIVATE sparrow::platform)
+sparrow_enable_warnings(sparrow_platform_glfw_smoke)
+add_test(NAME platform.glfw-smoke COMMAND sparrow_platform_glfw_smoke)
+set_tests_properties(platform.glfw-smoke PROPERTIES LABELS "integration;smoke")

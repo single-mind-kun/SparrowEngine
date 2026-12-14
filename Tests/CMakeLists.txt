@@ -121,3 +121,69 @@ add_test(
     CONFIGURATIONS Release
 )
 set_tests_properties(foundation.assert.release PROPERTIES LABELS "assert")
+
+# --- Platform window contract (P1.C03): CPU-only, no GLFW/Vulkan link ---
+
+add_executable(sparrow_platform_window_types
+    Platform/WindowTypesTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_platform_window_types PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_window_types PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Public"
+)
+target_link_libraries(sparrow_platform_window_types PRIVATE sparrow::foundation)
+sparrow_enable_warnings(sparrow_platform_window_types)
+add_test(NAME platform.window-types COMMAND sparrow_platform_window_types)
+set_tests_properties(platform.window-types PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_native_handle
+    Platform/NativeWindowHandleTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_platform_native_handle PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_native_handle PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Public"
+)
+target_link_libraries(sparrow_platform_native_handle PRIVATE sparrow::foundation)
+sparrow_enable_warnings(sparrow_platform_native_handle)
+add_test(NAME platform.native-handle COMMAND sparrow_platform_native_handle)
+set_tests_properties(platform.native-handle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_window_contract
+    Platform/WindowContractTests.cpp
+    Fakes/Platform/FakeWindow.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_platform_window_contract PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_window_contract PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Public"
+)
+target_link_libraries(sparrow_platform_window_contract PRIVATE sparrow::foundation)
+sparrow_enable_warnings(sparrow_platform_window_contract)
+add_test(NAME platform.window-contract COMMAND sparrow_platform_window_contract)
+set_tests_properties(platform.window-contract PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_public_headers
+    Architecture/PlatformPublicHeaders.cpp
+)
+target_compile_features(sparrow_platform_public_headers PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_public_headers PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Public"
+)
+target_link_libraries(sparrow_platform_public_headers PRIVATE sparrow::foundation)
+sparrow_enable_warnings(sparrow_platform_public_headers)
+add_test(NAME platform.headers COMMAND sparrow_platform_public_headers)
+set_tests_properties(platform.headers PROPERTIES LABELS "unit")
+
+add_executable(sparrow_platform_contract_consumer
+    Architecture/PlatformContractConsumer.cpp
+)
+target_compile_features(sparrow_platform_contract_consumer PRIVATE cxx_std_17)
+target_include_directories(sparrow_platform_contract_consumer PRIVATE
+    "${CMAKE_SOURCE_DIR}/Platform/Public"
+)
+target_link_libraries(sparrow_platform_contract_consumer PRIVATE sparrow::foundation)
+sparrow_enable_warnings(sparrow_platform_contract_consumer)
+add_test(NAME platform.contract-consumer COMMAND sparrow_platform_contract_consumer)
+set_tests_properties(platform.contract-consumer PROPERTIES LABELS "unit")

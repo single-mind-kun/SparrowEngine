@@ -1,7 +1,8 @@
 #ifndef SPWINDOW_H
 #define SPWINDOW_H
 
-#include "SpEngine.h"
+#include <cstdint>
+#include <memory>
 
 namespace spe{
     class SpWindow{

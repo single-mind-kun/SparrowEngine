@@ -1,12 +1,8 @@
 add_library(sparrow_platform
     Private/SpLog.cpp
-    Private/SpWindow.cpp
-    Private/Window/SpGLFWwindow.cpp
-    Private/SpGraphicContext.cpp
-    Private/Graphic/SpVKGraphicContext.cpp
-    Private/Graphic/SpVKDevice.cpp
-    Private/Graphic/SpVKQueue.cpp
-    Private/Graphic/SpVKSwapchain.cpp
+    Private/GLFW/GlfwRuntime.cpp
+    Private/GLFW/GlfwWindow.cpp
+    Private/GLFW/RegisterGlfwWindowBackend.cpp
 )
 add_library(sparrow::platform ALIAS sparrow_platform)
 
@@ -36,12 +32,9 @@ set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "Build GLFW examples" FORCE)
 set(GLFW_INSTALL OFF CACHE BOOL "Generate GLFW installation target" FORCE)
 add_subdirectory(External/glfw)
 
-find_package(Vulkan REQUIRED)
-
 target_link_libraries(sparrow_platform
     PUBLIC
         sparrow::foundation
-        Vulkan::Vulkan
     PRIVATE
         glfw
 )

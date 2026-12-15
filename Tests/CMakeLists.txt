@@ -226,3 +226,70 @@ target_link_libraries(sparrow_platform_glfw_smoke PRIVATE sparrow::platform)
 sparrow_enable_warnings(sparrow_platform_glfw_smoke)
 add_test(NAME platform.glfw-smoke COMMAND sparrow_platform_glfw_smoke)
 set_tests_properties(platform.glfw-smoke PROPERTIES LABELS "integration;smoke")
+
+# --- RHI core contracts (P1.C05): CPU-only, backend-neutral ---
+
+add_executable(sparrow_rhi_public_headers
+    RHI/PublicHeadersTests.cpp
+)
+target_compile_features(sparrow_rhi_public_headers PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_public_headers PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_public_headers)
+add_test(NAME rhi.public-headers COMMAND sparrow_rhi_public_headers)
+set_tests_properties(rhi.public-headers PROPERTIES LABELS "unit")
+
+add_executable(sparrow_rhi_handle
+    RHI/HandleTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_handle PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_handle PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_handle)
+add_test(NAME rhi.handle COMMAND sparrow_rhi_handle)
+set_tests_properties(rhi.handle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_rhi_backend_registry
+    RHI/BackendRegistryTests.cpp
+    Fakes/RHI/FakeBackend.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_backend_registry PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_backend_registry PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_backend_registry)
+add_test(NAME rhi.backend-registry COMMAND sparrow_rhi_backend_registry)
+set_tests_properties(rhi.backend-registry PROPERTIES LABELS "unit")
+
+add_executable(sparrow_rhi_capabilities
+    RHI/CapabilitiesTests.cpp
+    Fakes/RHI/FakeBackend.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_capabilities PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_capabilities PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_capabilities)
+add_test(NAME rhi.capabilities COMMAND sparrow_rhi_capabilities)
+set_tests_properties(rhi.capabilities PROPERTIES LABELS "unit")
+
+add_executable(sparrow_rhi_fake_backend
+    RHI/FakeBackendTests.cpp
+    Fakes/RHI/FakeBackend.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_fake_backend PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_fake_backend PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_fake_backend)
+add_test(NAME rhi.fake-backend COMMAND sparrow_rhi_fake_backend)
+set_tests_properties(rhi.fake-backend PROPERTIES LABELS "unit")
+
+add_test(
+    NAME rhi.public-boundary
+    COMMAND
+        ${CMAKE_COMMAND}
+        -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckRhiPublicBoundary.cmake
+)
+set_tests_properties(rhi.public-boundary PROPERTIES LABELS "architecture")

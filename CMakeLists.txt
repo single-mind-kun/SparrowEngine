@@ -23,6 +23,7 @@ foreach(config_name IN ITEMS Debug Release RelWithDebInfo MinSizeRel)
 endforeach()
 
 add_subdirectory(Foundation)
+add_subdirectory(Core/RHI)
 add_subdirectory(Platform)
 add_subdirectory(Core)
 

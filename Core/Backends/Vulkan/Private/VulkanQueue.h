@@ -2,8 +2,10 @@
 
 #include <Sparrow/Foundation/Result.h>
 #include <Sparrow/RHI/Queue.h>
+#include <Sparrow/RHI/Swapchain.h>
 
 #include "VulkanDeviceApi.h"
+#include "VulkanSwapchainApi.h"
 
 #include <atomic>
 #include <memory>
@@ -16,6 +18,8 @@ public:
     VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, IVulkanDeviceApi& api, VkQueue queue);
 
     sparrow::Result<void> WaitIdle() override;
+
+    sparrow::rhi::PresentStatus Present(IVulkanSwapchainApi& api, VkSwapchainKHR swapchain, std::uint32_t imageIndex, VkSemaphore waitSemaphore);
 
 private:
     std::shared_ptr<std::atomic<bool>> alive_;

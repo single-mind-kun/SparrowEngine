@@ -26,6 +26,7 @@ add_subdirectory(Foundation)
 add_subdirectory(Core/RHI)
 add_subdirectory(Platform)
 add_subdirectory(Core)
+add_subdirectory(Core/Backends/Vulkan)
 
 if(SPARROW_BUILD_EDITOR)
     add_subdirectory(Editor)

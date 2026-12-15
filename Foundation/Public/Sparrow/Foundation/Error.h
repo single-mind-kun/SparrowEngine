@@ -13,6 +13,7 @@ enum class ErrorCode {
     NotFound,
     BackendFailure,
     InvalidHandle,
+    InvalidNativeHandle,
 };
 
 struct Error {

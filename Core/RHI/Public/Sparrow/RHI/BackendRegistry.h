@@ -22,6 +22,10 @@ public:
     sparrow::Result<void> Register(GraphicsBackend backend, BackendFactory factory);
     sparrow::Result<std::unique_ptr<IBackend>> Create(const BackendCreateDesc& desc);
 
+    bool HasFactory(GraphicsBackend backend) const {
+        return factories_[static_cast<std::size_t>(backend)] != nullptr;
+    }
+
 private:
     static constexpr std::size_t kBackendCount = 4;
     std::array<BackendFactory, kBackendCount> factories_{};

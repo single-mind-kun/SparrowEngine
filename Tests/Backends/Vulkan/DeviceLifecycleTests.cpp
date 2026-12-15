@@ -85,7 +85,7 @@ SP_TEST(queue_wait_idle_after_device_destroy_is_invalid_state) {
     std::unique_ptr<sparrow::vulkan::VulkanQueue> queue;
     {
         auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
-        queue = d->CreateGraphicsQueue();
+        queue = d->CreateVulkanGraphicsQueue();
     }
     auto result = queue->WaitIdle();
     SP_CHECK(!result && result.ErrorValue().code == sparrow::ErrorCode::InvalidState);
@@ -97,6 +97,6 @@ SP_TEST(queue_wait_idle_succeeds_while_device_alive) {
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
-    auto queue = d->CreateGraphicsQueue();
+    auto queue = d->CreateVulkanGraphicsQueue();
     SP_CHECK(queue->WaitIdle());
 }

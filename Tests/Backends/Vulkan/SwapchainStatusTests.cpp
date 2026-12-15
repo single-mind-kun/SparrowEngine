@@ -69,7 +69,7 @@ SP_TEST(present_suboptimal_is_recoverable) {
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     auto device = MakeDevice(deviceApi, commandApi, bufferApi, pipelineApi);
-    auto queue = device->CreateGraphicsQueue();
+    auto queue = device->CreateVulkanGraphicsQueue();
     sparrow::test::FakeVulkanSwapchainApi swapchainApi;
     swapchainApi.presentResult = VK_SUBOPTIMAL_KHR;
     SP_CHECK(queue->Present(swapchainApi, reinterpret_cast<VkSwapchainKHR>(0x1), 0, reinterpret_cast<VkSemaphore>(0x2)) == sparrow::rhi::PresentStatus::Suboptimal);
@@ -81,7 +81,7 @@ SP_TEST(present_success) {
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     auto device = MakeDevice(deviceApi, commandApi, bufferApi, pipelineApi);
-    auto queue = device->CreateGraphicsQueue();
+    auto queue = device->CreateVulkanGraphicsQueue();
     sparrow::test::FakeVulkanSwapchainApi swapchainApi;
     swapchainApi.presentResult = VK_SUCCESS;
     SP_CHECK(queue->Present(swapchainApi, reinterpret_cast<VkSwapchainKHR>(0x1), 0, reinterpret_cast<VkSemaphore>(0x2)) == sparrow::rhi::PresentStatus::Success);

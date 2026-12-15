@@ -1,5 +1,7 @@
 #include <Sparrow/Renderer/Renderer.h>
 
+#include "Passes/TrianglePass.h"
+
 #include <utility>
 
 namespace sparrow::renderer {
@@ -12,6 +14,47 @@ Renderer::Renderer(sparrow::rhi::ISwapchain* swapchain, sparrow::rhi::IDevice* d
         context.imageAvailable = device_->CreateBinarySemaphore().Value();
         context.renderFinished = device_->CreateBinarySemaphore().Value();
     }
+}
+
+Renderer::~Renderer() = default;
+
+sparrow::Result<void> Renderer::InitializeMvpTriangle(IAssetReader& assetReader) {
+    auto pass = TrianglePass::Create(*device_, assetReader, sparrow::rhi::ColorFormat::Bgra8Srgb);
+    if (!pass) {
+        return pass.ErrorValue();
+    }
+    trianglePass_ = std::move(pass).Value();
+    return {};
+}
+
+sparrow::Result<FrameStatus> Renderer::RenderFrame() {
+    if (!trianglePass_) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidState, "triangle pass not initialized"}.WithContext("Renderer::RenderFrame");
+    }
+    auto begin = BeginFrame();
+    if (!begin) {
+        return begin.ErrorValue();
+    }
+    if (begin.Value().status != FrameStatus::Ready) {
+        return begin.Value().status;
+    }
+    auto token = std::move(begin.Value().token).value();
+    const std::uint32_t imageIndex = token.ImageIndex();
+    return EndFrame(std::move(token), [this, imageIndex](sparrow::rhi::ICommandList& commandList, std::uint32_t) -> sparrow::Result<void> {
+        void* image = swapchain_->ColorImage(imageIndex);
+        auto toRender = commandList.TransitionColorAttachment(image, true);
+        if (!toRender) {
+            return sparrow::Result<void>(toRender.ErrorValue());
+        }
+        sparrow::rhi::RenderingTarget target;
+        target.extent = swapchain_->Extent();
+        target.colorView = swapchain_->ColorView(imageIndex);
+        auto record = trianglePass_->Record(commandList, target);
+        if (!record) {
+            return sparrow::Result<void>(record.ErrorValue());
+        }
+        return commandList.TransitionColorAttachment(image, false);
+    });
 }
 
 sparrow::Result<BeginFrameResult> Renderer::BeginFrame() {

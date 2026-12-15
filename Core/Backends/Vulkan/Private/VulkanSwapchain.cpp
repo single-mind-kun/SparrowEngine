@@ -168,6 +168,14 @@ VkImage VulkanSwapchain::Image(std::uint32_t index) const {
     return images_[index];
 }
 
+void* VulkanSwapchain::ColorView(std::uint32_t index) const {
+    return static_cast<void*>(ImageView(index));
+}
+
+void* VulkanSwapchain::ColorImage(std::uint32_t index) const {
+    return static_cast<void*>(Image(index));
+}
+
 sparrow::rhi::AcquireResult VulkanSwapchain::Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore) {
     std::uint32_t index = 0;
     const VkResult result = api.AcquireNextImageKHR(device_, swapchain_, UINT64_MAX, semaphore, VK_NULL_HANDLE, &index);

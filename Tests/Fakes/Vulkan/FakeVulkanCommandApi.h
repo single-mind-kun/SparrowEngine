@@ -41,6 +41,7 @@ public:
     void CmdDraw(VkCommandBuffer, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override { events_.push_back("Draw"); }
     void CmdSetViewport(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkViewport*) override { events_.push_back("SetViewport"); }
     void CmdSetScissor(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkRect2D*) override { events_.push_back("SetScissor"); }
+    void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFlags, VkDependencyFlags, std::uint32_t, const VkMemoryBarrier*, std::uint32_t, const VkBufferMemoryBarrier*, std::uint32_t, const VkImageMemoryBarrier*) override { events_.push_back("PipelineBarrier"); }
 
     VkResult waitResult = VK_SUCCESS;
     VkResult submitResult = VK_SUCCESS;

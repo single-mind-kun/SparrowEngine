@@ -46,6 +46,9 @@ public:
 
     virtual AcquireResult Acquire(const ISemaphore* signalSemaphore) = 0;
     virtual std::uint32_t ImageCount() const = 0;
+    virtual void* ColorView(std::uint32_t index) const = 0;
+    virtual void* ColorImage(std::uint32_t index) const = 0;
+    virtual Extent2D Extent() const = 0;
 
 protected:
     ISwapchain() = default;

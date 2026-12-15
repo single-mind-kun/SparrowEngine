@@ -33,6 +33,8 @@ public:
 
     std::vector<sparrow::rhi::AdapterInfo> EnumerateAdapters() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IDevice>> CreateDevice(sparrow::rhi::AdapterId adapter) override;
+    sparrow::Result<void> CreateSurface(const sparrow::platform::NativeWindowHandle&) override { return sparrow::Error{sparrow::ErrorCode::Unsupported, "fake surface"}.WithContext("FakeBackend::CreateSurface"); }
+    sparrow::Result<sparrow::rhi::ISwapchain*> CreateSwapchain(const sparrow::rhi::SwapchainDesc&) override { return sparrow::Error{sparrow::ErrorCode::Unsupported, "fake swapchain"}.WithContext("FakeBackend::CreateSwapchain"); }
 
     sparrow::rhi::AdapterId DefaultAdapter() const { return defaultAdapterId_; }
     const std::vector<FakeEvent>& Events() const { return events_; }

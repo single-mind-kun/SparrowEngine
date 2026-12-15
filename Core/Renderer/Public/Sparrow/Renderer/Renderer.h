@@ -5,6 +5,7 @@
 #include <Sparrow/RHI/Device.h>
 #include <Sparrow/RHI/Queue.h>
 #include <Sparrow/RHI/Swapchain.h>
+#include <Sparrow/Renderer/AssetReader.h>
 
 #include <array>
 #include <cstdint>
@@ -13,6 +14,8 @@
 #include <optional>
 
 namespace sparrow::renderer {
+
+class TrianglePass;
 
 enum class FrameStatus {
     Ready,
@@ -69,9 +72,13 @@ using EncodeFn = std::function<sparrow::Result<void>(sparrow::rhi::ICommandList&
 class Renderer {
 public:
     Renderer(sparrow::rhi::ISwapchain* swapchain, sparrow::rhi::IDevice* device, sparrow::rhi::IQueue* queue);
+    ~Renderer();
 
     sparrow::Result<BeginFrameResult> BeginFrame();
     sparrow::Result<FrameStatus> EndFrame(FrameToken&& token, EncodeFn encode);
+
+    sparrow::Result<void> InitializeMvpTriangle(IAssetReader& assetReader);
+    sparrow::Result<FrameStatus> RenderFrame();
 
     bool HasOpenFrame() const { return frameOpen_; }
     std::uint64_t FrameCount() const { return frameCount_; }
@@ -94,6 +101,7 @@ private:
     bool frameOpen_ = false;
     bool failed_ = false;
     std::array<bool, 2> contextUsed_{false, false};
+    std::unique_ptr<TrianglePass> trianglePass_;
 };
 
 }  // namespace sparrow::renderer

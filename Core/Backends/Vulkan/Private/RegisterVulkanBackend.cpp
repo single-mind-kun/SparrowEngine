@@ -2,7 +2,12 @@
 #include <Sparrow/Vulkan/RegisterVulkanBackend.h>
 
 #include "VulkanBackend.h"
+#include "VulkanBufferApi.h"
+#include "VulkanCommandApi.h"
+#include "VulkanDeviceApi.h"
 #include "VulkanInstanceApi.h"
+#include "VulkanPipelineApi.h"
+#include "VulkanSwapchainApi.h"
 
 #include <memory>
 
@@ -19,6 +24,12 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IBackend>> CreateVulkanBackend(con
     if (!backend) {
         return backend.ErrorValue();
     }
+    static RealVulkanDeviceApi deviceApi;
+    static RealVulkanCommandApi commandApi;
+    static RealVulkanBufferApi bufferApi;
+    static RealVulkanPipelineApi pipelineApi;
+    static RealVulkanSwapchainApi swapchainApi;
+    backend.Value()->SetDeviceApis(deviceApi, commandApi, bufferApi, pipelineApi, swapchainApi);
     return std::unique_ptr<sparrow::rhi::IBackend>(std::move(backend).Value());
 }
 

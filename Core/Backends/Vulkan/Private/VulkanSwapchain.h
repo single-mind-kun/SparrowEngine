@@ -28,6 +28,9 @@ public:
     ~VulkanSwapchain() override;
 
     std::uint32_t ImageCount() const override { return static_cast<std::uint32_t>(views_.size()); }
+    void* ColorView(std::uint32_t index) const override;
+    void* ColorImage(std::uint32_t index) const override;
+    sparrow::rhi::Extent2D Extent() const override { return desc_.extent; }
     VkImageView ImageView(std::uint32_t index) const;
     VkImage Image(std::uint32_t index) const;
     VkSwapchainKHR Handle() const { return swapchain_; }

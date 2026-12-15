@@ -1,5 +1,6 @@
 add_library(sparrow_renderer STATIC
     Private/Renderer.cpp
+    Private/Passes/TrianglePass.cpp
 )
 add_library(sparrow::renderer ALIAS sparrow_renderer)
 

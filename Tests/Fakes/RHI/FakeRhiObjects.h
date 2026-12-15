@@ -105,6 +105,14 @@ public:
         return {};
     }
 
+    sparrow::Result<void> TransitionColorAttachment(void*, bool) override {
+        if (state_ != sparrow::rhi::CommandListState::Recording) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("FakeCommandList::TransitionColorAttachment");
+        }
+        events_.push_back("TransitionColorAttachment");
+        return {};
+    }
+
     const std::vector<std::string>& Events() const { return events_; }
 
     void MarkPending() { state_ = sparrow::rhi::CommandListState::Pending; }
@@ -171,9 +179,15 @@ public:
         return result;
     }
     std::uint32_t ImageCount() const override { return 2; }
+    void* ColorView(std::uint32_t) const override { return colorView; }
+    void* ColorImage(std::uint32_t) const override { return colorImage; }
+    sparrow::rhi::Extent2D Extent() const override { return extent; }
 
     sparrow::rhi::AcquireStatus acquireStatus = sparrow::rhi::AcquireStatus::Success;
     std::uint32_t acquireIndex = 0;
+    void* colorView = reinterpret_cast<void*>(0x1);
+    void* colorImage = reinterpret_cast<void*>(0x2);
+    sparrow::rhi::Extent2D extent{800, 600};
 };
 
 class FakeShaderModule : public FakeRhiObject, public sparrow::rhi::IShaderModule {

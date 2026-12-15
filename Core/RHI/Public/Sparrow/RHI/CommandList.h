@@ -35,6 +35,7 @@ public:
     virtual sparrow::Result<void> BindPipeline(const IGraphicsPipeline* pipeline) = 0;
     virtual sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const IBuffer* buffer, std::uint64_t offset) = 0;
     virtual sparrow::Result<void> Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) = 0;
+    virtual sparrow::Result<void> TransitionColorAttachment(void* image, bool toRender) = 0;
 
 protected:
     ICommandList() = default;

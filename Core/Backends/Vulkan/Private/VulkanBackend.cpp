@@ -49,12 +49,71 @@ VulkanBackend::VulkanBackend(IVulkanInstanceApi& api) : api_(api) {}
 
 VulkanBackend::~VulkanBackend() = default;
 
-std::vector<sparrow::rhi::AdapterInfo> VulkanBackend::EnumerateAdapters() {
-    return {};
+void VulkanBackend::SetDeviceApis(IVulkanDeviceApi& device, IVulkanCommandApi& command, IVulkanBufferApi& buffer, IVulkanPipelineApi& pipeline, IVulkanSwapchainApi& swapchain) {
+    deviceApi_ = &device;
+    commandApi_ = &command;
+    bufferApi_ = &buffer;
+    pipelineApi_ = &pipeline;
+    swapchainApi_ = &swapchain;
 }
 
-sparrow::Result<std::unique_ptr<sparrow::rhi::IDevice>> VulkanBackend::CreateDevice(sparrow::rhi::AdapterId /*adapter*/) {
-    return sparrow::Error{sparrow::ErrorCode::Unsupported, "device creation is not implemented in P1.C06"}.WithContext("VulkanBackend::CreateDevice");
+std::vector<sparrow::rhi::AdapterInfo> VulkanBackend::EnumerateAdapters() {
+    if (deviceApi_ == nullptr) {
+        return {};
+    }
+    physicalDevices_ = deviceApi_->EnumeratePhysicalDevices(instance_->Handle(), SurfaceHandle());
+    std::vector<sparrow::rhi::AdapterInfo> adapters;
+    adapters.reserve(physicalDevices_.size());
+    for (const auto& info : physicalDevices_) {
+        sparrow::rhi::AdapterInfo adapter;
+        adapter.id = info.stableId;
+        adapter.name = info.name;
+        adapter.backend = sparrow::rhi::GraphicsBackend::Vulkan;
+        adapter.deviceType = info.type;
+        adapter.capabilities.dynamicRendering = info.dynamicRendering;
+        adapter.capabilities.swapchain = true;
+        adapters.push_back(adapter);
+    }
+    return adapters;
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::IDevice>> VulkanBackend::CreateDevice(sparrow::rhi::AdapterId adapter) {
+    if (deviceApi_ == nullptr || commandApi_ == nullptr || bufferApi_ == nullptr || pipelineApi_ == nullptr) {
+        return sparrow::Error{sparrow::ErrorCode::Unsupported, "device APIs not configured"}.WithContext("VulkanBackend::CreateDevice");
+    }
+    const PhysicalDeviceInfo* selected = nullptr;
+    for (const auto& info : physicalDevices_) {
+        if (info.stableId == adapter) {
+            selected = &info;
+            break;
+        }
+    }
+    if (selected == nullptr) {
+        return sparrow::Error{sparrow::ErrorCode::NotFound, "adapter not found"}.WithContext("VulkanBackend::CreateDevice");
+    }
+    auto plan = PlanQueues(selected->queueFamilies);
+    if (!plan) {
+        return plan.ErrorValue();
+    }
+    queuePlan_ = plan.Value();
+    auto device = VulkanDevice::Create(*deviceApi_, *commandApi_, *bufferApi_, *pipelineApi_, *selected, queuePlan_);
+    if (!device) {
+        return device.ErrorValue();
+    }
+    deviceRaw_ = device.Value().get();
+    return std::unique_ptr<sparrow::rhi::IDevice>(device.Value().release());
+}
+
+sparrow::Result<sparrow::rhi::ISwapchain*> VulkanBackend::CreateSwapchain(const sparrow::rhi::SwapchainDesc& desc) {
+    if (deviceRaw_ == nullptr || swapchainApi_ == nullptr || surface_ == nullptr) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidState, "device or surface not ready"}.WithContext("VulkanBackend::CreateSwapchain");
+    }
+    auto swapchain = VulkanSwapchain::Create(*swapchainApi_, deviceRaw_->Handle(), SurfaceHandle(), queuePlan_.graphicsFamily, queuePlan_.presentFamily, desc);
+    if (!swapchain) {
+        return swapchain.ErrorValue();
+    }
+    swapchain_ = std::move(swapchain).Value();
+    return swapchain_.get();
 }
 
 sparrow::Result<void> VulkanBackend::CreateSurface(const sparrow::platform::NativeWindowHandle& handle) {

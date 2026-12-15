@@ -67,7 +67,7 @@ int main() {
     commandList->Begin();
     commandList->End();
 
-    auto queue = device.Value()->CreateGraphicsQueue();
+    auto queue = device.Value()->CreateVulkanGraphicsQueue();
     auto fence = device.Value()->CreateFence().Value();
 
     sparrow::rhi::QueueSubmitDesc desc;

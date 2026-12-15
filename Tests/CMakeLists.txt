@@ -293,3 +293,71 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckRhiPublicBoundary.cmake
 )
 set_tests_properties(rhi.public-boundary PROPERTIES LABELS "architecture")
+
+# --- Vulkan backend (P1.C06): Fake-based unit tests + real-loader smokes ---
+
+find_package(Vulkan REQUIRED)
+
+set(vulkan_backend_private_include "${CMAKE_SOURCE_DIR}/Core/Backends/Vulkan/Private")
+
+add_executable(sparrow_vulkan_instance_selection
+    Backends/Vulkan/InstanceSelectionTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_instance_selection PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_instance_selection PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_instance_selection PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_instance_selection)
+add_test(NAME vulkan.instance-selection COMMAND sparrow_vulkan_instance_selection)
+set_tests_properties(vulkan.instance-selection PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_diagnostics
+    Backends/Vulkan/DiagnosticsTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_diagnostics PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_diagnostics PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_diagnostics PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_diagnostics)
+add_test(NAME vulkan.diagnostics COMMAND sparrow_vulkan_diagnostics)
+set_tests_properties(vulkan.diagnostics PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_surface_lifecycle
+    Backends/Vulkan/SurfaceLifecycleTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_surface_lifecycle PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_surface_lifecycle PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_surface_lifecycle PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_surface_lifecycle)
+add_test(NAME vulkan.surface-lifecycle COMMAND sparrow_vulkan_surface_lifecycle)
+set_tests_properties(vulkan.surface-lifecycle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_instance_smoke
+    Backends/Vulkan/VulkanInstanceSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_instance_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_instance_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_instance_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_instance_smoke)
+add_test(NAME vulkan.instance-smoke COMMAND sparrow_vulkan_instance_smoke)
+set_tests_properties(vulkan.instance-smoke PROPERTIES LABELS "integration;gpu" TIMEOUT 30)
+
+add_executable(sparrow_vulkan_surface_smoke
+    Backends/Vulkan/VulkanSurfaceSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_surface_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_surface_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_surface_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_surface_smoke)
+add_test(NAME vulkan.surface-smoke COMMAND sparrow_vulkan_surface_smoke)
+set_tests_properties(vulkan.surface-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+add_test(
+    NAME architecture.vulkan-boundary
+    COMMAND
+        ${CMAKE_COMMAND}
+        -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckVulkanBoundary.cmake
+)
+set_tests_properties(architecture.vulkan-boundary PROPERTIES LABELS "architecture")

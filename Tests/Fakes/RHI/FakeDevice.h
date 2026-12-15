@@ -69,6 +69,10 @@ public:
         return std::make_unique<FakeQueue>(ownerId_);
     }
 
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> CreateGraphicsQueue() override {
+        return std::unique_ptr<sparrow::rhi::IQueue>(CreateQueue().release());
+    }
+
     std::uint64_t OwnerId() const { return ownerId_; }
 
 private:

@@ -88,11 +88,15 @@ VulkanDevice::~VulkanDevice() {
     }
 }
 
-std::unique_ptr<VulkanQueue> VulkanDevice::CreateGraphicsQueue() {
+std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanGraphicsQueue() {
     return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, graphicsQueue_);
 }
 
-std::unique_ptr<VulkanQueue> VulkanDevice::CreatePresentQueue() {
+sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> VulkanDevice::CreateGraphicsQueue() {
+    return std::unique_ptr<sparrow::rhi::IQueue>(CreateVulkanGraphicsQueue().release());
+}
+
+std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanPresentQueue() {
     return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, presentQueue_);
 }
 

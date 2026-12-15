@@ -58,8 +58,8 @@ int main() {
 
     std::printf("Selected device: %s\n", selected.Value().name.c_str());
 
-    auto graphicsQueue = device.Value()->CreateGraphicsQueue();
-    auto presentQueue = device.Value()->CreatePresentQueue();
+    auto graphicsQueue = device.Value()->CreateVulkanGraphicsQueue();
+    auto presentQueue = device.Value()->CreateVulkanPresentQueue();
 
     if (backend.Value()->Diagnostics().ErrorCount() != 0) {
         return 4;

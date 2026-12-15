@@ -1,3 +1,5 @@
+find_package(Vulkan REQUIRED)
+
 add_executable(SandBox
     Main.cpp
 )
@@ -7,7 +9,10 @@ target_link_libraries(SandBox
     PRIVATE
         sparrow::core
         sparrow::platform
+        sparrow::renderer
+        sparrow::backend_vulkan
         sparrow::foundation
+        Vulkan::Vulkan
 )
 sparrow_enable_warnings(SandBox)
 

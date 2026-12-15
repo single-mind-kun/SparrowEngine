@@ -35,6 +35,7 @@ public:
     virtual void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) = 0;
     virtual void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) = 0;
     virtual void CmdSetScissor(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkRect2D* scissors) = 0;
+    virtual void CmdPipelineBarrier(VkCommandBuffer buffer, VkPipelineStageFlags src, VkPipelineStageFlags dst, VkDependencyFlags deps, std::uint32_t memCount, const VkMemoryBarrier*, std::uint32_t bufCount, const VkBufferMemoryBarrier*, std::uint32_t imgCount, const VkImageMemoryBarrier*) = 0;
 };
 
 // 真实 Vulkan loader。
@@ -62,6 +63,7 @@ public:
     void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) override { vkCmdDraw(buffer, vertexCount, instanceCount, firstVertex, firstInstance); }
     void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) override { vkCmdSetViewport(buffer, first, count, viewports); }
     void CmdSetScissor(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkRect2D* scissors) override { vkCmdSetScissor(buffer, first, count, scissors); }
+    void CmdPipelineBarrier(VkCommandBuffer buffer, VkPipelineStageFlags src, VkPipelineStageFlags dst, VkDependencyFlags deps, std::uint32_t memCount, const VkMemoryBarrier* mem, std::uint32_t bufCount, const VkBufferMemoryBarrier* buf, std::uint32_t imgCount, const VkImageMemoryBarrier* img) override { vkCmdPipelineBarrier(buffer, src, dst, deps, memCount, mem, bufCount, buf, imgCount, img); }
 };
 
 }  // namespace sparrow::vulkan

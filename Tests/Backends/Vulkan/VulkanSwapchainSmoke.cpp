@@ -163,7 +163,7 @@ int main() {
     }
 
     // 等待队列空闲，释放 acquire 使用的 semaphore（present 及布局转换延后到 P1.C09）。
-    auto graphicsQueue = device.Value()->CreateGraphicsQueue();
+    auto graphicsQueue = device.Value()->CreateVulkanGraphicsQueue();
     graphicsQueue->WaitIdle();
 
     if (semaphore != VK_NULL_HANDLE) {

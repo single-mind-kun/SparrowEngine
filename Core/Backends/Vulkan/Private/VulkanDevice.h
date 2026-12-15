@@ -36,8 +36,10 @@ public:
 
     ~VulkanDevice() override;
 
-    std::unique_ptr<VulkanQueue> CreateGraphicsQueue();
-    std::unique_ptr<VulkanQueue> CreatePresentQueue();
+    std::unique_ptr<VulkanQueue> CreateVulkanGraphicsQueue();
+    std::unique_ptr<VulkanQueue> CreateVulkanPresentQueue();
+
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> CreateGraphicsQueue() override;
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> CreateCommandList() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> CreateFence() override;

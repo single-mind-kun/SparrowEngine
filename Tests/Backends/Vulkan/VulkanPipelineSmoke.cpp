@@ -171,7 +171,7 @@ int main() {
     commandList->EndRendering();
     commandList->End();
 
-    auto queue = device.Value()->CreateGraphicsQueue();
+    auto queue = device.Value()->CreateVulkanGraphicsQueue();
     auto fence = device.Value()->CreateFence().Value();
     sparrow::rhi::QueueSubmitDesc submitDesc;
     submitDesc.commandLists = {commandList.get()};

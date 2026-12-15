@@ -78,7 +78,7 @@ int main() {
         return 2;
     }
 
-    auto queue = device.Value()->CreateGraphicsQueue();
+    auto queue = device.Value()->CreateVulkanGraphicsQueue();
     sparrow::renderer::Renderer renderer(swapchain.Value().get(), device.Value().get(), queue.get());
 
     for (int frame = 0; frame < 3; ++frame) {

@@ -590,3 +590,21 @@ target_link_libraries(sparrow_vulkan_empty_frame_smoke PRIVATE sparrow::renderer
 sparrow_enable_warnings(sparrow_vulkan_empty_frame_smoke)
 add_test(NAME renderer.vulkan-empty-frame-smoke COMMAND sparrow_vulkan_empty_frame_smoke)
 set_tests_properties(renderer.vulkan-empty-frame-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+add_executable(sparrow_mvp_triangle_smoke
+    Applications/MvpTriangleSmoke.cpp
+)
+target_compile_features(sparrow_mvp_triangle_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_mvp_triangle_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_mvp_triangle_smoke PRIVATE sparrow::renderer sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_mvp_triangle_smoke)
+add_dependencies(sparrow_mvp_triangle_smoke sparrow_shaders)
+add_test(NAME application.mvp-triangle-smoke COMMAND sparrow_mvp_triangle_smoke)
+set_tests_properties(application.mvp-triangle-smoke PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:sparrow_mvp_triangle_smoke>"
+    LABELS "integration;gpu;smoke"
+    TIMEOUT 30)
+
+add_test(NAME application.backend-leak
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckApplicationBackendLeak.cmake)
+set_tests_properties(application.backend-leak PROPERTIES LABELS "architecture")

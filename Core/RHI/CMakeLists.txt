@@ -8,6 +8,7 @@ target_compile_features(sparrow_rhi PUBLIC cxx_std_17)
 target_include_directories(sparrow_rhi
     PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Public>"
+        "$<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/Platform/Public>"
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/Private"
 )

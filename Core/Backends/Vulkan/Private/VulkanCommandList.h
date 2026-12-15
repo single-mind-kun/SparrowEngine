@@ -49,6 +49,7 @@ public:
     sparrow::Result<void> BindPipeline(const sparrow::rhi::IGraphicsPipeline* pipeline) override;
     sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const sparrow::rhi::IBuffer* buffer, std::uint64_t offset) override;
     sparrow::Result<void> Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) override;
+    sparrow::Result<void> TransitionColorAttachment(void* image, bool toRender) override;
 
     void MarkPending();
     void MarkExecutable();

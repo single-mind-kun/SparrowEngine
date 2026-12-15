@@ -73,7 +73,7 @@ SP_TEST(submit_marks_command_pending_until_fence_completes) {
     cmd->Reset();
     cmd->Begin();
     cmd->End();
-    auto queue = fx.device->CreateGraphicsQueue();
+    auto queue = fx.device->CreateVulkanGraphicsQueue();
     auto fence = fx.device->CreateFence().Value();
     sparrow::rhi::QueueSubmitDesc desc;
     desc.commandLists = {cmd.get()};

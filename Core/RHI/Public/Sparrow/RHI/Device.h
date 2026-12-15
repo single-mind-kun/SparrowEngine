@@ -1,6 +1,14 @@
 #pragma once
 
+#include <Sparrow/Foundation/Result.h>
+
+#include <memory>
+
 namespace sparrow::rhi {
+
+class ICommandList;
+class IFence;
+class ISemaphore;
 
 // 逻辑设备接口：不可复制，公共头不包含任何具体 SDK 类型。
 class IDevice {
@@ -9,6 +17,10 @@ public:
     IDevice& operator=(const IDevice&) = delete;
 
     virtual ~IDevice() = default;
+
+    virtual sparrow::Result<std::unique_ptr<ICommandList>> CreateCommandList() = 0;
+    virtual sparrow::Result<std::unique_ptr<IFence>> CreateFence() = 0;
+    virtual sparrow::Result<std::unique_ptr<ISemaphore>> CreateBinarySemaphore() = 0;
 
 protected:
     IDevice() = default;

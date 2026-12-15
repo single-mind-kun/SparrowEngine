@@ -1,11 +1,12 @@
 #include "VulkanQueue.h"
 
 #include <string>
+#include <vector>
 
 namespace sparrow::vulkan {
 
-VulkanQueue::VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, IVulkanDeviceApi& api, VkQueue queue)
-    : alive_(std::move(alive)), api_(api), queue_(queue) {}
+VulkanQueue::VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue)
+    : alive_(std::move(alive)), api_(api), commandApi_(commandApi), queue_(queue) {}
 
 sparrow::Result<void> VulkanQueue::WaitIdle() {
     if (!alive_ || !alive_->load()) {
@@ -15,6 +16,66 @@ sparrow::Result<void> VulkanQueue::WaitIdle() {
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkQueueWaitIdle failed: " + std::to_string(result)}
             .WithContext("vkQueueWaitIdle");
+    }
+    return {};
+}
+
+sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& desc) {
+    auto validation = sparrow::rhi::ValidateQueueSubmit(desc);
+    if (!validation) {
+        return validation.ErrorValue();
+    }
+    if (!alive_ || !alive_->load()) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidState, "queue owner device is destroyed"}.WithContext("VulkanQueue::Submit");
+    }
+
+    std::vector<VkSemaphore> waitSemaphores;
+    waitSemaphores.reserve(desc.waitSemaphores.size());
+    for (const auto* semaphore : desc.waitSemaphores) {
+        waitSemaphores.push_back(static_cast<const VulkanSemaphore*>(semaphore)->Handle());
+    }
+
+    std::vector<VkCommandBuffer> commandBuffers;
+    commandBuffers.reserve(desc.commandLists.size());
+    for (const auto* command : desc.commandLists) {
+        commandBuffers.push_back(static_cast<const VulkanCommandList*>(command)->Handle());
+    }
+
+    std::vector<VkSemaphore> signalSemaphores;
+    signalSemaphores.reserve(desc.signalSemaphores.size());
+    for (const auto* semaphore : desc.signalSemaphores) {
+        signalSemaphores.push_back(static_cast<const VulkanSemaphore*>(semaphore)->Handle());
+    }
+
+    std::vector<VkPipelineStageFlags> waitStages(waitSemaphores.size(), VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+
+    VkSubmitInfo submitInfo{};
+    submitInfo.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    submitInfo.waitSemaphoreCount = static_cast<std::uint32_t>(waitSemaphores.size());
+    submitInfo.pWaitSemaphores = waitSemaphores.empty() ? nullptr : waitSemaphores.data();
+    submitInfo.pWaitDstStageMask = waitStages.empty() ? nullptr : waitStages.data();
+    submitInfo.commandBufferCount = static_cast<std::uint32_t>(commandBuffers.size());
+    submitInfo.pCommandBuffers = commandBuffers.data();
+    submitInfo.signalSemaphoreCount = static_cast<std::uint32_t>(signalSemaphores.size());
+    submitInfo.pSignalSemaphores = signalSemaphores.empty() ? nullptr : signalSemaphores.data();
+
+    VkFence fence = VK_NULL_HANDLE;
+    if (desc.completionFence != nullptr) {
+        fence = static_cast<const VulkanFence*>(desc.completionFence)->Handle();
+    }
+
+    const VkResult result = commandApi_.QueueSubmit(queue_, 1, &submitInfo, fence);
+    if (result != VK_SUCCESS) {
+        return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkQueueSubmit failed: " + std::to_string(result)}
+            .WithContext("vkQueueSubmit");
+    }
+
+    for (const auto* command : desc.commandLists) {
+        auto* vulkanCommand = const_cast<VulkanCommandList*>(static_cast<const VulkanCommandList*>(command));
+        vulkanCommand->MarkPending();
+        if (desc.completionFence != nullptr) {
+            static_cast<VulkanFence*>(desc.completionFence)->Associate(vulkanCommand);
+        }
     }
     return {};
 }

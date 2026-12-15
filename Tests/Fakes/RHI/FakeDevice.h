@@ -5,6 +5,11 @@
 #include <Sparrow/RHI/Device.h>
 #include <Sparrow/RHI/Handle.h>
 
+#include "FakeRhiObjects.h"
+
+#include <cstdint>
+#include <memory>
+
 namespace sparrow::test {
 
 class FakeBackend;
@@ -12,7 +17,7 @@ class FakeBackend;
 // CPU-only Fake 设备：可选关联 FakeBackend 以记录生命周期事件。
 class FakeDevice : public sparrow::rhi::IDevice {
 public:
-    FakeDevice() = default;
+    FakeDevice();
     explicit FakeDevice(FakeBackend& backend);
     ~FakeDevice() override;
 
@@ -24,8 +29,32 @@ public:
         return {};
     }
 
+    sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> CreateCommandList() override {
+        return std::unique_ptr<sparrow::rhi::ICommandList>(new FakeCommandList(ownerId_));
+    }
+
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> CreateFence() override {
+        return std::unique_ptr<sparrow::rhi::IFence>(new FakeFence(ownerId_));
+    }
+
+    sparrow::Result<std::unique_ptr<sparrow::rhi::ISemaphore>> CreateBinarySemaphore() override {
+        return std::unique_ptr<sparrow::rhi::ISemaphore>(new FakeSemaphore(ownerId_));
+    }
+
+    std::unique_ptr<FakeQueue> CreateQueue() {
+        return std::make_unique<FakeQueue>(ownerId_);
+    }
+
+    std::uint64_t OwnerId() const { return ownerId_; }
+
 private:
+    static std::uint64_t NextOwnerId() {
+        static std::uint64_t id = 0;
+        return ++id;
+    }
+
     FakeBackend* backend_ = nullptr;
+    std::uint64_t ownerId_ = 0;
 };
 
 }  // namespace sparrow::test

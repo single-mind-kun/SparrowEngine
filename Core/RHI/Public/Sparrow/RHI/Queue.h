@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/QueueSubmit.h>
 
 namespace sparrow::rhi {
 
@@ -14,6 +15,9 @@ public:
 
     // 等待队列中所有已提交工作完成；所属设备销毁后返回 InvalidState。
     virtual sparrow::Result<void> WaitIdle() = 0;
+
+    // 提交命令列表与同步对象。
+    virtual sparrow::Result<void> Submit(const QueueSubmitDesc& desc) = 0;
 
 protected:
     IQueue() = default;

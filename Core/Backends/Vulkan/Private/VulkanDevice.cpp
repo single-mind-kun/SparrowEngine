@@ -8,6 +8,7 @@ namespace sparrow::vulkan {
 
 sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     IVulkanDeviceApi& api,
+    IVulkanCommandApi& commandApi,
     const PhysicalDeviceInfo& info,
     const QueuePlan& plan) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
@@ -48,17 +49,29 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     api.GetDeviceQueue(device, plan.graphicsFamily, 0, &graphicsQueue);
     api.GetDeviceQueue(device, plan.presentFamily, 0, &presentQueue);
 
-    return std::unique_ptr<VulkanDevice>(new VulkanDevice(api, device, graphicsQueue, presentQueue));
+    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, device, graphicsQueue, presentQueue, plan.graphicsFamily));
+
+    auto commandPool = VulkanCommandPool::Create(commandApi, device, plan.graphicsFamily);
+    if (!commandPool) {
+        return commandPool.ErrorValue();
+    }
+    owner->commandPool_ = std::move(commandPool).Value();
+
+    return owner;
 }
 
-VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
+VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue, std::uint32_t graphicsFamily)
     : api_(api),
+      commandApi_(commandApi),
       device_(device),
       graphicsQueue_(graphicsQueue),
       presentQueue_(presentQueue),
-      alive_(std::make_shared<std::atomic<bool>>(true)) {}
+      alive_(std::make_shared<std::atomic<bool>>(true)) {
+    (void)graphicsFamily;
+}
 
 VulkanDevice::~VulkanDevice() {
+    commandPool_.reset();
     if (device_ != VK_NULL_HANDLE) {
         api_.DeviceWaitIdle(device_);
         alive_->store(false);
@@ -68,11 +81,50 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreateGraphicsQueue() {
-    return std::make_unique<VulkanQueue>(alive_, api_, graphicsQueue_);
+    return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, graphicsQueue_);
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreatePresentQueue() {
-    return std::make_unique<VulkanQueue>(alive_, api_, presentQueue_);
+    return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, presentQueue_);
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::CreateCommandList() {
+    VkCommandBufferAllocateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    info.commandPool = commandPool_->Handle();
+    info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    info.commandBufferCount = 1;
+
+    VkCommandBuffer buffer = VK_NULL_HANDLE;
+    const VkResult result = commandApi_.AllocateCommandBuffers(device_, &info, &buffer);
+    if (result != VK_SUCCESS) {
+        return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkAllocateCommandBuffers failed"}.WithContext("vkAllocateCommandBuffers");
+    }
+    return std::unique_ptr<sparrow::rhi::ICommandList>(new VulkanCommandList(commandApi_, device_, *commandPool_, buffer));
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> VulkanDevice::CreateFence() {
+    VkFenceCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+
+    VkFence fence = VK_NULL_HANDLE;
+    const VkResult result = commandApi_.CreateFence(device_, &info, &fence);
+    if (result != VK_SUCCESS) {
+        return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreateFence failed"}.WithContext("vkCreateFence");
+    }
+    return std::unique_ptr<sparrow::rhi::IFence>(new VulkanFence(commandApi_, device_, fence));
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::ISemaphore>> VulkanDevice::CreateBinarySemaphore() {
+    VkSemaphoreCreateInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO;
+
+    VkSemaphore semaphore = VK_NULL_HANDLE;
+    const VkResult result = commandApi_.CreateBinarySemaphore(device_, &info, &semaphore);
+    if (result != VK_SUCCESS) {
+        return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreateSemaphore failed"}.WithContext("vkCreateSemaphore");
+    }
+    return std::unique_ptr<sparrow::rhi::ISemaphore>(new VulkanSemaphore(commandApi_, device_, semaphore));
 }
 
 }  // namespace sparrow::vulkan

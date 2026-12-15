@@ -35,6 +35,7 @@ public:
 
     const VulkanDiagnostics& Diagnostics() const { return *diagnostics_; }
     VkInstance InstanceHandle() const { return instance_->Handle(); }
+    VkSurfaceKHR SurfaceHandle() const { return surface_ ? surface_->Handle() : VK_NULL_HANDLE; }
 
 private:
     VulkanBackend(IVulkanInstanceApi& api);

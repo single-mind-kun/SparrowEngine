@@ -4,6 +4,10 @@ add_library(sparrow_backend_vulkan STATIC
     Private/VulkanSurface.cpp
     Private/VulkanBackend.cpp
     Private/RegisterVulkanBackend.cpp
+    Private/DeviceSelector.cpp
+    Private/QueuePlanner.cpp
+    Private/VulkanDevice.cpp
+    Private/VulkanQueue.cpp
 )
 add_library(sparrow::backend_vulkan ALIAS sparrow_backend_vulkan)
 

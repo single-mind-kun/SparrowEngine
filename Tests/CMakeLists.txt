@@ -361,3 +361,46 @@ add_test(
         -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckVulkanBoundary.cmake
 )
 set_tests_properties(architecture.vulkan-boundary PROPERTIES LABELS "architecture")
+
+add_executable(sparrow_vulkan_device_selector
+    Backends/Vulkan/DeviceSelectorTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_device_selector PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_device_selector PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_device_selector PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_device_selector)
+add_test(NAME vulkan.device-selector COMMAND sparrow_vulkan_device_selector)
+set_tests_properties(vulkan.device-selector PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_queue_planner
+    Backends/Vulkan/QueuePlannerTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_queue_planner PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_queue_planner PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_queue_planner PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_queue_planner)
+add_test(NAME vulkan.queue-planner COMMAND sparrow_vulkan_queue_planner)
+set_tests_properties(vulkan.queue-planner PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_device_lifecycle
+    Backends/Vulkan/DeviceLifecycleTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_device_lifecycle PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_device_lifecycle PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_device_lifecycle PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_device_lifecycle)
+add_test(NAME vulkan.device-lifecycle COMMAND sparrow_vulkan_device_lifecycle)
+set_tests_properties(vulkan.device-lifecycle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_device_smoke
+    Backends/Vulkan/VulkanDeviceSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_device_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_device_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_device_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_device_smoke)
+add_test(NAME vulkan.device-smoke COMMAND sparrow_vulkan_device_smoke)
+set_tests_properties(vulkan.device-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)

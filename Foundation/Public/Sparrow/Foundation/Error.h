@@ -14,6 +14,7 @@ enum class ErrorCode {
     BackendFailure,
     InvalidHandle,
     InvalidNativeHandle,
+    NoSuitableDevice,
 };
 
 struct Error {

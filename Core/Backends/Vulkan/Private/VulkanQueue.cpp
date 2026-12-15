@@ -1,5 +1,7 @@
 #include "VulkanQueue.h"
 
+#include "VulkanSwapchain.h"
+
 #include <string>
 #include <vector>
 
@@ -78,6 +80,15 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
         }
     }
     return {};
+}
+
+sparrow::rhi::PresentStatus VulkanQueue::Present(const sparrow::rhi::ISwapchain* swapchain, std::uint32_t imageIndex, const sparrow::rhi::ISemaphore* waitSemaphore) {
+    const auto* vulkanSwapchain = static_cast<const VulkanSwapchain*>(swapchain);
+    VkSemaphore vkSemaphore = VK_NULL_HANDLE;
+    if (waitSemaphore != nullptr) {
+        vkSemaphore = static_cast<const VulkanSemaphore*>(waitSemaphore)->Handle();
+    }
+    return Present(vulkanSwapchain->Api(), vulkanSwapchain->Handle(), imageIndex, vkSemaphore);
 }
 
 sparrow::rhi::PresentStatus VulkanQueue::Present(IVulkanSwapchainApi& api, VkSwapchainKHR swapchain, std::uint32_t imageIndex, VkSemaphore waitSemaphore) {

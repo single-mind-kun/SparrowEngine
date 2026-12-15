@@ -1,6 +1,7 @@
 #include "VulkanSwapchain.h"
 
 #include "SwapchainSelector.h"
+#include "VulkanSynchronization.h"
 
 #include <string>
 #include <utility>
@@ -171,6 +172,14 @@ sparrow::rhi::AcquireResult VulkanSwapchain::Acquire(IVulkanSwapchainApi& api, V
     std::uint32_t index = 0;
     const VkResult result = api.AcquireNextImageKHR(device_, swapchain_, UINT64_MAX, semaphore, VK_NULL_HANDLE, &index);
     return MapAcquire(result, index);
+}
+
+sparrow::rhi::AcquireResult VulkanSwapchain::Acquire(const sparrow::rhi::ISemaphore* signalSemaphore) {
+    VkSemaphore vkSemaphore = VK_NULL_HANDLE;
+    if (signalSemaphore != nullptr) {
+        vkSemaphore = static_cast<const VulkanSemaphore*>(signalSemaphore)->Handle();
+    }
+    return Acquire(api_, vkSemaphore);
 }
 
 }  // namespace sparrow::vulkan

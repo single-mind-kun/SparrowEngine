@@ -7,6 +7,8 @@
 
 namespace sparrow::rhi {
 
+class ISemaphore;
+
 enum class AcquireStatus {
     Success,
     Suboptimal,
@@ -32,6 +34,21 @@ struct SwapchainDesc {
     PresentMode presentMode = PresentMode::Fifo;
     Extent2D extent{};
     std::uint32_t imageCount = 0;
+};
+
+// 后端无关的 Swapchain 接口。
+class ISwapchain {
+public:
+    ISwapchain(const ISwapchain&) = delete;
+    ISwapchain& operator=(const ISwapchain&) = delete;
+
+    virtual ~ISwapchain() = default;
+
+    virtual AcquireResult Acquire(const ISemaphore* signalSemaphore) = 0;
+    virtual std::uint32_t ImageCount() const = 0;
+
+protected:
+    ISwapchain() = default;
 };
 
 }  // namespace sparrow::rhi

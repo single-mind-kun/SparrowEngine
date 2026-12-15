@@ -1,0 +1,56 @@
+#pragma once
+
+#include "VulkanDeviceApi.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace sparrow::test {
+
+// CPU-only Vulkan device 替身：记录创建参数、销毁顺序并注入结果。
+class FakeVulkanDeviceApi : public sparrow::vulkan::IVulkanDeviceApi {
+public:
+    std::vector<sparrow::vulkan::PhysicalDeviceInfo> EnumeratePhysicalDevices(VkInstance, VkSurfaceKHR) override {
+        return devices;
+    }
+
+    VkResult CreateDevice(std::uint32_t, const VkDeviceCreateInfo* info, VkDevice* out) override {
+        ++createDeviceCalls;
+        if (info != nullptr) {
+            for (std::uint32_t i = 0; i < info->enabledExtensionCount; ++i) {
+                enabledExtensions.emplace_back(info->ppEnabledExtensionNames[i]);
+            }
+            if (info->pNext != nullptr) {
+                const auto* dynamicRendering = static_cast<const VkPhysicalDeviceDynamicRenderingFeatures*>(info->pNext);
+                dynamicRenderingEnabled = dynamicRendering->dynamicRendering == VK_TRUE;
+            }
+        }
+        if (createResult == VK_SUCCESS) {
+            *out = reinterpret_cast<VkDevice>(0x1);
+        }
+        return createResult;
+    }
+
+    void DestroyDevice(VkDevice) override { events_.push_back("DestroyDevice"); }
+
+    VkResult DeviceWaitIdle(VkDevice) override {
+        events_.push_back("WaitIdle");
+        return VK_SUCCESS;
+    }
+
+    void GetDeviceQueue(VkDevice, std::uint32_t familyIndex, std::uint32_t, VkQueue* out) override {
+        *out = reinterpret_cast<VkQueue>(0x100 + familyIndex);
+    }
+
+    VkResult QueueWaitIdle(VkQueue) override { return VK_SUCCESS; }
+
+    std::vector<sparrow::vulkan::PhysicalDeviceInfo> devices;
+    VkResult createResult = VK_SUCCESS;
+    std::vector<std::string> enabledExtensions;
+    bool dynamicRenderingEnabled = false;
+    int createDeviceCalls = 0;
+    std::vector<std::string> events_;
+};
+
+}  // namespace sparrow::test

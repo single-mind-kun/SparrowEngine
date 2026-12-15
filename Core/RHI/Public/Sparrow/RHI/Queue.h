@@ -1,5 +1,7 @@
 #pragma once
 
+#include <Sparrow/Foundation/Result.h>
+
 namespace sparrow::rhi {
 
 // 队列接口：不可复制，公共头不包含任何具体 SDK 类型。
@@ -9,6 +11,9 @@ public:
     IQueue& operator=(const IQueue&) = delete;
 
     virtual ~IQueue() = default;
+
+    // 等待队列中所有已提交工作完成；所属设备销毁后返回 InvalidState。
+    virtual sparrow::Result<void> WaitIdle() = 0;
 
 protected:
     IQueue() = default;

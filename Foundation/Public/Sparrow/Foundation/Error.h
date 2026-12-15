@@ -9,8 +9,10 @@ enum class ErrorCode {
     InvalidArgument,
     InvalidState,
     Unsupported,
+    UnsupportedBackend,
     NotFound,
     BackendFailure,
+    InvalidHandle,
 };
 
 struct Error {

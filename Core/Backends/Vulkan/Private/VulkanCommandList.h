@@ -3,7 +3,9 @@
 #include <Sparrow/Foundation/Result.h>
 #include <Sparrow/RHI/CommandList.h>
 
+#include "VulkanBuffer.h"
 #include "VulkanCommandApi.h"
+#include "VulkanPipeline.h"
 
 #include <memory>
 
@@ -42,6 +44,12 @@ public:
     sparrow::Result<void> End() override;
     sparrow::rhi::CommandListState State() const override;
 
+    sparrow::Result<void> BeginRendering(const sparrow::rhi::RenderingTarget& target) override;
+    sparrow::Result<void> EndRendering() override;
+    sparrow::Result<void> BindPipeline(const sparrow::rhi::IGraphicsPipeline* pipeline) override;
+    sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const sparrow::rhi::IBuffer* buffer, std::uint64_t offset) override;
+    sparrow::Result<void> Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) override;
+
     void MarkPending();
     void MarkExecutable();
     VkCommandBuffer Handle() const { return buffer_; }
@@ -52,6 +60,7 @@ private:
     VulkanCommandPool& pool_;
     VkCommandBuffer buffer_ = VK_NULL_HANDLE;
     sparrow::rhi::CommandListState state_ = sparrow::rhi::CommandListState::Initial;
+    bool insideRendering_ = false;
 };
 
 }  // namespace sparrow::vulkan

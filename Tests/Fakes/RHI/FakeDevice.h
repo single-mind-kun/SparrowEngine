@@ -49,6 +49,22 @@ public:
         return std::unique_ptr<sparrow::rhi::IBuffer>(new FakeBuffer(ownerId_, desc));
     }
 
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override {
+        auto validation = sparrow::rhi::ValidateShaderModule(desc);
+        if (!validation) {
+            return validation.ErrorValue();
+        }
+        return std::unique_ptr<sparrow::rhi::IShaderModule>(new FakeShaderModule(ownerId_));
+    }
+
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override {
+        auto validation = sparrow::rhi::ValidateGraphicsPipeline(desc);
+        if (!validation) {
+            return validation.ErrorValue();
+        }
+        return std::unique_ptr<sparrow::rhi::IGraphicsPipeline>(new FakeGraphicsPipeline(ownerId_));
+    }
+
     std::unique_ptr<FakeQueue> CreateQueue() {
         return std::make_unique<FakeQueue>(ownerId_);
     }

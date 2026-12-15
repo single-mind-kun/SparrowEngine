@@ -13,6 +13,8 @@ add_library(sparrow_backend_vulkan STATIC
     Private/VulkanCommandList.cpp
     Private/VulkanSynchronization.cpp
     Private/VulkanBuffer.cpp
+    Private/VulkanShaderModule.cpp
+    Private/VulkanPipeline.cpp
 )
 add_library(sparrow::backend_vulkan ALIAS sparrow_backend_vulkan)
 

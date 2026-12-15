@@ -2,12 +2,15 @@
 
 #include <Sparrow/RHI/Buffer.h>
 #include <Sparrow/RHI/CommandList.h>
+#include <Sparrow/RHI/GraphicsPipeline.h>
 #include <Sparrow/RHI/Queue.h>
 #include <Sparrow/RHI/QueueSubmit.h>
+#include <Sparrow/RHI/ShaderModule.h>
 #include <Sparrow/RHI/Synchronization.h>
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace sparrow::test {
@@ -52,11 +55,65 @@ public:
 
     sparrow::rhi::CommandListState State() const override { return state_; }
 
+    sparrow::Result<void> BeginRendering(const sparrow::rhi::RenderingTarget&) override {
+        if (state_ != sparrow::rhi::CommandListState::Recording || insideRendering_) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording or already rendering"}.WithContext("FakeCommandList::BeginRendering");
+        }
+        events_.push_back("BeginRendering");
+        insideRendering_ = true;
+        return {};
+    }
+
+    sparrow::Result<void> EndRendering() override {
+        if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not rendering"}.WithContext("FakeCommandList::EndRendering");
+        }
+        events_.push_back("EndRendering");
+        insideRendering_ = false;
+        return {};
+    }
+
+    sparrow::Result<void> BindPipeline(const sparrow::rhi::IGraphicsPipeline* pipeline) override {
+        if (state_ != sparrow::rhi::CommandListState::Recording) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("FakeCommandList::BindPipeline");
+        }
+        const auto* object = dynamic_cast<const FakeRhiObject*>(pipeline);
+        if (object == nullptr || object->OwnerId() != OwnerId()) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "foreign pipeline"}.WithContext("FakeCommandList::BindPipeline");
+        }
+        events_.push_back("BindPipeline");
+        return {};
+    }
+
+    sparrow::Result<void> BindVertexBuffer(std::uint32_t, const sparrow::rhi::IBuffer* buffer, std::uint64_t) override {
+        if (state_ != sparrow::rhi::CommandListState::Recording) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("FakeCommandList::BindVertexBuffer");
+        }
+        const auto* object = dynamic_cast<const FakeRhiObject*>(buffer);
+        if (object == nullptr || object->OwnerId() != OwnerId()) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "foreign buffer"}.WithContext("FakeCommandList::BindVertexBuffer");
+        }
+        events_.push_back("BindVertexBuffer");
+        return {};
+    }
+
+    sparrow::Result<void> Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t, std::uint32_t) override {
+        if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "draw outside rendering"}.WithContext("FakeCommandList::Draw");
+        }
+        events_.push_back("Draw:" + std::to_string(vertexCount) + ":" + std::to_string(instanceCount));
+        return {};
+    }
+
+    const std::vector<std::string>& Events() const { return events_; }
+
     void MarkPending() { state_ = sparrow::rhi::CommandListState::Pending; }
     void MarkExecutable() { state_ = sparrow::rhi::CommandListState::Executable; }
 
 private:
     sparrow::rhi::CommandListState state_ = sparrow::rhi::CommandListState::Initial;
+    bool insideRendering_ = false;
+    std::vector<std::string> events_;
 };
 
 class FakeFence : public FakeRhiObject, public sparrow::rhi::IFence {
@@ -101,6 +158,21 @@ private:
 class FakeSemaphore : public FakeRhiObject, public sparrow::rhi::ISemaphore {
 public:
     explicit FakeSemaphore(std::uint64_t owner) : FakeRhiObject(owner) {}
+};
+
+class FakeShaderModule : public FakeRhiObject, public sparrow::rhi::IShaderModule {
+public:
+    explicit FakeShaderModule(std::uint64_t owner) : FakeRhiObject(owner) {}
+    bool IsValid() const override { return valid_; }
+    void Invalidate() { valid_ = false; }
+
+private:
+    bool valid_ = true;
+};
+
+class FakeGraphicsPipeline : public FakeRhiObject, public sparrow::rhi::IGraphicsPipeline {
+public:
+    explicit FakeGraphicsPipeline(std::uint64_t owner) : FakeRhiObject(owner) {}
 };
 
 class FakeBuffer : public FakeRhiObject, public sparrow::rhi::IBuffer {

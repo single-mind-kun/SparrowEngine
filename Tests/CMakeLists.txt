@@ -533,3 +533,39 @@ target_link_libraries(sparrow_vulkan_buffer_smoke PRIVATE sparrow::backend_vulka
 sparrow_enable_warnings(sparrow_vulkan_buffer_smoke)
 add_test(NAME vulkan.buffer-smoke COMMAND sparrow_vulkan_buffer_smoke)
 set_tests_properties(vulkan.buffer-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+add_executable(sparrow_rhi_graphics_pipeline
+    RHI/GraphicsPipelineTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_graphics_pipeline PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_graphics_pipeline PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_graphics_pipeline)
+add_test(NAME rhi.graphics-pipeline COMMAND sparrow_rhi_graphics_pipeline)
+set_tests_properties(rhi.graphics-pipeline PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_pipeline_tests
+    Backends/Vulkan/VulkanPipelineTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_pipeline_tests PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_pipeline_tests PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_pipeline_tests PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_pipeline_tests)
+add_test(NAME vulkan.graphics-pipeline COMMAND sparrow_vulkan_pipeline_tests)
+set_tests_properties(vulkan.graphics-pipeline PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_pipeline_smoke
+    Backends/Vulkan/VulkanPipelineSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_pipeline_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_pipeline_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_pipeline_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_pipeline_smoke)
+add_dependencies(sparrow_vulkan_pipeline_smoke sparrow_shaders)
+add_test(NAME vulkan.pipeline-smoke COMMAND sparrow_vulkan_pipeline_smoke)
+set_tests_properties(vulkan.pipeline-smoke PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:sparrow_vulkan_pipeline_smoke>"
+    LABELS "integration;gpu;smoke"
+    TIMEOUT 30)

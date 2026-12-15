@@ -114,6 +114,7 @@ sparrow::Result<std::unique_ptr<VulkanSwapchain>> VulkanSwapchain::Create(
     api.GetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr);
     std::vector<VkImage> images(imageCount);
     api.GetSwapchainImagesKHR(device, swapchain, &imageCount, images.data());
+    owner->images_ = images;
 
     const VkFormat format = ToVkFormat(desc.format);
     for (std::uint32_t i = 0; i < imageCount; ++i) {
@@ -157,6 +158,13 @@ VkImageView VulkanSwapchain::ImageView(std::uint32_t index) const {
         return VK_NULL_HANDLE;
     }
     return views_[index];
+}
+
+VkImage VulkanSwapchain::Image(std::uint32_t index) const {
+    if (index >= images_.size()) {
+        return VK_NULL_HANDLE;
+    }
+    return images_[index];
 }
 
 sparrow::rhi::AcquireResult VulkanSwapchain::Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore) {

@@ -1,0 +1,20 @@
+if(NOT DEFINED SPARROW_SOURCE_DIR)
+    message(FATAL_ERROR "SPARROW_SOURCE_DIR is required")
+endif()
+
+file(READ "${SPARROW_SOURCE_DIR}/Resource/Shaders/MvpTriangle.vert" vert)
+file(READ "${SPARROW_SOURCE_DIR}/Resource/Shaders/MvpTriangle.frag" frag)
+
+string(FIND "${vert}" "layout(location=0) in vec2" a)
+string(FIND "${vert}" "layout(location=1) in vec3" b)
+string(FIND "${frag}" "layout(location=0) out vec4" c)
+
+if(a EQUAL -1)
+    message(FATAL_ERROR "vertex shader missing layout(location=0) in vec2")
+endif()
+if(b EQUAL -1)
+    message(FATAL_ERROR "vertex shader missing layout(location=1) in vec3")
+endif()
+if(c EQUAL -1)
+    message(FATAL_ERROR "fragment shader missing layout(location=0) out vec4")
+endif()

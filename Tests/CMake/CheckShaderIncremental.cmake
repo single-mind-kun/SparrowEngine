@@ -1,0 +1,37 @@
+if(NOT DEFINED SPARROW_BINARY_DIR)
+    message(FATAL_ERROR "SPARROW_BINARY_DIR is required")
+endif()
+
+set(vert "${SPARROW_BINARY_DIR}/shaders/MvpTriangle.vert.spv")
+set(frag "${SPARROW_BINARY_DIR}/shaders/MvpTriangle.frag.spv")
+
+# Ensure shaders are built, then record timestamps.
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${SPARROW_BINARY_DIR}" --target sparrow_shaders --config "${CONFIG}" RESULT_VARIABLE r)
+if(NOT r EQUAL 0)
+    message(FATAL_ERROR "shader build failed")
+endif()
+if(NOT EXISTS "${vert}" OR NOT EXISTS "${frag}")
+    message(FATAL_ERROR "SPIR-V outputs missing")
+endif()
+file(SIZE "${vert}" vs)
+file(SIZE "${frag}" fs)
+if(vs EQUAL 0 OR fs EQUAL 0)
+    message(FATAL_ERROR "SPIR-V outputs are empty")
+endif()
+
+file(TIMESTAMP "${vert}" vert_before UTC)
+file(TIMESTAMP "${frag}" frag_before UTC)
+
+# A no-change rebuild must not recompile.
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${SPARROW_BINARY_DIR}" --target sparrow_shaders --config "${CONFIG}" RESULT_VARIABLE r)
+if(NOT r EQUAL 0)
+    message(FATAL_ERROR "no-change shader rebuild failed")
+endif()
+file(TIMESTAMP "${vert}" vert_after UTC)
+file(TIMESTAMP "${frag}" frag_after UTC)
+if(NOT vert_before STREQUAL vert_after)
+    message(FATAL_ERROR "no-change rebuild recompiled the vertex shader")
+endif()
+if(NOT frag_before STREQUAL frag_after)
+    message(FATAL_ERROR "no-change rebuild recompiled the fragment shader")
+endif()

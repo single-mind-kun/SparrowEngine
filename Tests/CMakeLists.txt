@@ -479,3 +479,25 @@ target_link_libraries(sparrow_vulkan_command_submit_smoke PRIVATE sparrow::backe
 sparrow_enable_warnings(sparrow_vulkan_command_submit_smoke)
 add_test(NAME vulkan.command-submit-smoke COMMAND sparrow_vulkan_command_submit_smoke)
 set_tests_properties(vulkan.command-submit-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+# --- Shader build pipeline (P1.C10) ---
+
+add_test(NAME shader.sources
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderSources.cmake)
+set_tests_properties(shader.sources PROPERTIES LABELS "shader")
+
+add_test(NAME shader.compiler-missing
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderCompilerMissing.cmake)
+set_tests_properties(shader.compiler-missing PROPERTIES LABELS "shader" TIMEOUT 180)
+
+add_test(NAME shader.incremental
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderIncremental.cmake)
+set_tests_properties(shader.incremental PROPERTIES LABELS "shader" TIMEOUT 180)
+
+add_test(NAME shader.failure
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR} -DSPARROW_GLSLC_EXECUTABLE=${SPARROW_GLSLC_EXECUTABLE} -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderFailure.cmake)
+set_tests_properties(shader.failure PROPERTIES LABELS "shader")
+
+add_test(NAME shader.layout
+    COMMAND ${CMAKE_COMMAND} -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderLayout.cmake)
+set_tests_properties(shader.layout PROPERTIES LABELS "shader")

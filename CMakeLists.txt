@@ -4,7 +4,9 @@ project(SparrowEngine LANGUAGES C CXX)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(SparrowWarnings)
+include(SparrowShaders)
 include(CTest)
+sparrow_find_glslc()
 
 option(SPARROW_BUILD_SAMPLES "Build SparrowEngine samples" ON)
 option(SPARROW_BUILD_EDITOR "Build SparrowEngine editor" OFF)
@@ -27,6 +29,7 @@ add_subdirectory(Core/RHI)
 add_subdirectory(Platform)
 add_subdirectory(Core)
 add_subdirectory(Core/Backends/Vulkan)
+add_subdirectory(Resource/Shaders)
 
 if(SPARROW_BUILD_EDITOR)
     add_subdirectory(Editor)

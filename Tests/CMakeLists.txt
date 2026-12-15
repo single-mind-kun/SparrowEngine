@@ -569,3 +569,24 @@ set_tests_properties(vulkan.pipeline-smoke PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:sparrow_vulkan_pipeline_smoke>"
     LABELS "integration;gpu;smoke"
     TIMEOUT 30)
+
+add_executable(sparrow_renderer_tests
+    Renderer/RendererTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_renderer_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_renderer_tests PRIVATE sparrow::renderer)
+sparrow_enable_warnings(sparrow_renderer_tests)
+add_test(NAME renderer.frame-state COMMAND sparrow_renderer_tests)
+set_tests_properties(renderer.frame-state PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_empty_frame_smoke
+    Backends/Vulkan/VulkanEmptyFrameSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_empty_frame_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_empty_frame_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_empty_frame_smoke PRIVATE sparrow::renderer sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_empty_frame_smoke)
+add_test(NAME renderer.vulkan-empty-frame-smoke COMMAND sparrow_vulkan_empty_frame_smoke)
+set_tests_properties(renderer.vulkan-empty-frame-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)

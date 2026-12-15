@@ -20,6 +20,7 @@ enum class ErrorCode {
     NoCompatibleMemoryType,
     InvalidShaderCode,
     InvalidPipelineDescription,
+    InvalidFrameState,
 };
 
 struct Error {

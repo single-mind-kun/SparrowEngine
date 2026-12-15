@@ -23,6 +23,7 @@ public:
 
     sparrow::Result<void> WaitIdle() override;
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override;
+    sparrow::rhi::PresentStatus Present(const sparrow::rhi::ISwapchain* swapchain, std::uint32_t imageIndex, const sparrow::rhi::ISemaphore* waitSemaphore) override;
 
     sparrow::rhi::PresentStatus Present(IVulkanSwapchainApi& api, VkSwapchainKHR swapchain, std::uint32_t imageIndex, VkSemaphore waitSemaphore);
 

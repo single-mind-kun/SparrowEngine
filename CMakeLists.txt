@@ -26,6 +26,7 @@ endforeach()
 
 add_subdirectory(Foundation)
 add_subdirectory(Core/RHI)
+add_subdirectory(Core/Renderer)
 add_subdirectory(Platform)
 add_subdirectory(Core)
 add_subdirectory(Core/Backends/Vulkan)

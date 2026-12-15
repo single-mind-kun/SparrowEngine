@@ -2,6 +2,7 @@
 
 #include <Sparrow/Foundation/Result.h>
 #include <Sparrow/RHI/QueueSubmit.h>
+#include <Sparrow/RHI/Swapchain.h>
 
 namespace sparrow::rhi {
 
@@ -18,6 +19,9 @@ public:
 
     // 提交命令列表与同步对象。
     virtual sparrow::Result<void> Submit(const QueueSubmitDesc& desc) = 0;
+
+    // 呈现一帧。
+    virtual PresentStatus Present(const ISwapchain* swapchain, std::uint32_t imageIndex, const ISemaphore* waitSemaphore) = 0;
 
 protected:
     IQueue() = default;

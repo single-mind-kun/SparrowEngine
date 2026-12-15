@@ -12,7 +12,7 @@
 namespace sparrow::vulkan {
 
 // Swapchain owner：持有 VkSwapchainKHR 与 ImageView，不拥有交换图像。
-class VulkanSwapchain {
+class VulkanSwapchain : public sparrow::rhi::ISwapchain {
 public:
     VulkanSwapchain(const VulkanSwapchain&) = delete;
     VulkanSwapchain& operator=(const VulkanSwapchain&) = delete;
@@ -25,14 +25,16 @@ public:
         std::uint32_t presentFamily,
         const sparrow::rhi::SwapchainDesc& desc);
 
-    ~VulkanSwapchain();
+    ~VulkanSwapchain() override;
 
-    std::uint32_t ImageCount() const { return static_cast<std::uint32_t>(views_.size()); }
+    std::uint32_t ImageCount() const override { return static_cast<std::uint32_t>(views_.size()); }
     VkImageView ImageView(std::uint32_t index) const;
     VkImage Image(std::uint32_t index) const;
     VkSwapchainKHR Handle() const { return swapchain_; }
+    IVulkanSwapchainApi& Api() const { return api_; }
     const sparrow::rhi::SwapchainDesc& Description() const { return desc_; }
 
+    sparrow::rhi::AcquireResult Acquire(const sparrow::rhi::ISemaphore* signalSemaphore) override;
     sparrow::rhi::AcquireResult Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore);
 
 private:

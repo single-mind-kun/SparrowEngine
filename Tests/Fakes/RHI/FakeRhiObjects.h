@@ -160,6 +160,22 @@ public:
     explicit FakeSemaphore(std::uint64_t owner) : FakeRhiObject(owner) {}
 };
 
+class FakeSwapchain : public sparrow::rhi::ISwapchain {
+public:
+    sparrow::rhi::AcquireResult Acquire(const sparrow::rhi::ISemaphore*) override {
+        sparrow::rhi::AcquireResult result;
+        result.status = acquireStatus;
+        if (acquireStatus == sparrow::rhi::AcquireStatus::Success || acquireStatus == sparrow::rhi::AcquireStatus::Suboptimal) {
+            result.imageIndex = acquireIndex;
+        }
+        return result;
+    }
+    std::uint32_t ImageCount() const override { return 2; }
+
+    sparrow::rhi::AcquireStatus acquireStatus = sparrow::rhi::AcquireStatus::Success;
+    std::uint32_t acquireIndex = 0;
+};
+
 class FakeShaderModule : public FakeRhiObject, public sparrow::rhi::IShaderModule {
 public:
     explicit FakeShaderModule(std::uint64_t owner) : FakeRhiObject(owner) {}
@@ -209,6 +225,12 @@ public:
 
     sparrow::Result<void> WaitIdle() override { return {}; }
 
+    sparrow::rhi::PresentStatus Present(const sparrow::rhi::ISwapchain*, std::uint32_t, const sparrow::rhi::ISemaphore*) override {
+        return presentStatus;
+    }
+
+    sparrow::rhi::PresentStatus presentStatus = sparrow::rhi::PresentStatus::Success;
+
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override {
         auto validation = sparrow::rhi::ValidateQueueSubmit(desc);
         if (!validation) {
@@ -225,6 +247,9 @@ public:
             if (desc.completionFence != nullptr) {
                 static_cast<FakeFence*>(desc.completionFence)->Associate(fakeCommand);
             }
+        }
+        if (desc.completionFence != nullptr) {
+            static_cast<FakeFence*>(desc.completionFence)->Signal();
         }
         return {};
     }

@@ -1,11 +1,14 @@
 #pragma once
 
+#include <Sparrow/RHI/Buffer.h>
 #include <Sparrow/RHI/CommandList.h>
 #include <Sparrow/RHI/Queue.h>
 #include <Sparrow/RHI/QueueSubmit.h>
 #include <Sparrow/RHI/Synchronization.h>
 
 #include <cstdint>
+#include <cstring>
+#include <vector>
 
 namespace sparrow::test {
 
@@ -98,6 +101,34 @@ private:
 class FakeSemaphore : public FakeRhiObject, public sparrow::rhi::ISemaphore {
 public:
     explicit FakeSemaphore(std::uint64_t owner) : FakeRhiObject(owner) {}
+};
+
+class FakeBuffer : public FakeRhiObject, public sparrow::rhi::IBuffer {
+public:
+    FakeBuffer(std::uint64_t owner, sparrow::rhi::BufferDesc desc)
+        : FakeRhiObject(owner), desc_(desc), bytes_(desc.size, std::byte{0}) {}
+
+    std::uint64_t Size() const override { return desc_.size; }
+    sparrow::rhi::BufferUsage Usage() const override { return desc_.usage; }
+
+    sparrow::Result<void> Upload(std::uint64_t offset, const std::byte* data, std::uint64_t size) override {
+        if (!valid_) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "buffer is destroyed"}.WithContext("FakeBuffer::Upload");
+        }
+        if (offset > desc_.size || size > desc_.size - offset) {
+            return sparrow::Error{sparrow::ErrorCode::OutOfRange, "upload out of range"}.WithContext("FakeBuffer::Upload");
+        }
+        std::memcpy(bytes_.data() + offset, data, size);
+        return {};
+    }
+
+    const std::vector<std::byte>& Bytes() const { return bytes_; }
+    void Invalidate() { valid_ = false; }
+
+private:
+    sparrow::rhi::BufferDesc desc_;
+    std::vector<std::byte> bytes_;
+    bool valid_ = true;
 };
 
 class FakeQueue : public FakeRhiObject, public sparrow::rhi::IQueue {

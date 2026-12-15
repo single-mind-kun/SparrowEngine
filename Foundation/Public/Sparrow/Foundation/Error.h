@@ -15,6 +15,9 @@ enum class ErrorCode {
     InvalidHandle,
     InvalidNativeHandle,
     NoSuitableDevice,
+    OutOfRange,
+    ResourceInUse,
+    NoCompatibleMemoryType,
 };
 
 struct Error {

@@ -22,6 +22,7 @@ public:
     virtual VkResult DeviceWaitIdle(VkDevice device) = 0;
     virtual void GetDeviceQueue(VkDevice device, std::uint32_t familyIndex, std::uint32_t queueIndex, VkQueue* out) = 0;
     virtual VkResult QueueWaitIdle(VkQueue queue) = 0;
+    virtual VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) = 0;
 };
 
 // 真实 Vulkan loader：stableId 即枚举序号，CreateDevice 按序号解析 VkPhysicalDevice。
@@ -64,7 +65,7 @@ public:
         return vkQueueWaitIdle(queue);
     }
 
-    VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) const {
+    VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) override {
         return stableId < physicalDevices_.size() ? physicalDevices_[stableId] : VK_NULL_HANDLE;
     }
 

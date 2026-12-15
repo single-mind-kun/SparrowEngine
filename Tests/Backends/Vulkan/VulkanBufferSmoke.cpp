@@ -1,0 +1,78 @@
+#include "DeviceSelector.h"
+#include "QueuePlanner.h"
+#include "VulkanBackend.h"
+#include "VulkanBufferApi.h"
+#include "VulkanCommandApi.h"
+#include "VulkanDevice.h"
+#include "VulkanDeviceApi.h"
+#include "VulkanInstanceApi.h"
+
+#include <Sparrow/Foundation/Log.h>
+#include <Sparrow/Platform/WindowBackend.h>
+#include <Sparrow/Platform/WindowFactory.h>
+
+#include <cstdio>
+#include <cstdlib>
+
+int main() {
+    sparrow::SetLogSink([](const sparrow::LogRecord& record) { std::fprintf(stderr, "%s\n", record.message.c_str()); });
+    sparrow::SetMinimumLogLevel(sparrow::LogLevel::Warning);
+
+    sparrow::platform::RegisterGlfwWindowBackend();
+    auto window = sparrow::platform::WindowFactory::Create({{640, 480}, "vulkan-buffer-smoke", false});
+    if (!window) {
+        return 2;
+    }
+
+    sparrow::vulkan::RealVulkanInstanceApi instanceApi;
+    sparrow::rhi::BackendCreateDesc backendDesc;
+    backendDesc.backend = sparrow::rhi::GraphicsBackend::Vulkan;
+#ifdef NDEBUG
+    backendDesc.enableValidation = false;
+#else
+    backendDesc.enableValidation = true;
+#endif
+    auto backend = sparrow::vulkan::VulkanBackend::Create(instanceApi, backendDesc);
+    if (!backend) {
+        return 2;
+    }
+    if (!backend.Value()->CreateSurface(window.Value()->NativeHandle())) {
+        return 2;
+    }
+
+    sparrow::vulkan::RealVulkanDeviceApi deviceApi;
+    auto candidates = deviceApi.EnumeratePhysicalDevices(backend.Value()->InstanceHandle(), backend.Value()->SurfaceHandle());
+    auto selected = sparrow::vulkan::SelectDevice(candidates);
+    if (!selected) {
+        return 2;
+    }
+    auto plan = sparrow::vulkan::PlanQueues(selected.Value().queueFamilies);
+    if (!plan) {
+        return 2;
+    }
+
+    sparrow::vulkan::RealVulkanCommandApi commandApi;
+    sparrow::vulkan::RealVulkanBufferApi bufferApi;
+    auto device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, selected.Value(), plan.Value());
+    if (!device) {
+        return 2;
+    }
+
+    sparrow::rhi::BufferDesc desc;
+    desc.size = 60;
+    desc.usage = sparrow::rhi::BufferUsage::Vertex;
+    desc.access = sparrow::rhi::MemoryAccess::CpuToGpu;
+    auto buffer = device.Value()->CreateBuffer(desc);
+    if (!buffer) {
+        return 2;
+    }
+    std::byte data[12]{};
+    if (!buffer.Value()->Upload(0, data, 12)) {
+        return 2;
+    }
+
+    if (backend.Value()->Diagnostics().ErrorCount() != 0) {
+        return 5;
+    }
+    return 0;
+}

@@ -501,3 +501,35 @@ set_tests_properties(shader.failure PROPERTIES LABELS "shader")
 add_test(NAME shader.layout
     COMMAND ${CMAKE_COMMAND} -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR} -DCONFIG=$<CONFIG> -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckShaderLayout.cmake)
 set_tests_properties(shader.layout PROPERTIES LABELS "shader")
+
+add_executable(sparrow_rhi_buffer_contract
+    RHI/BufferContractTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_buffer_contract PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_buffer_contract PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_buffer_contract)
+add_test(NAME rhi.buffer-contract COMMAND sparrow_rhi_buffer_contract)
+set_tests_properties(rhi.buffer-contract PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_buffer_tests
+    Backends/Vulkan/VulkanBufferTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_buffer_tests PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_buffer_tests PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_buffer_tests PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_buffer_tests)
+add_test(NAME vulkan.buffer-tests COMMAND sparrow_vulkan_buffer_tests)
+set_tests_properties(vulkan.buffer-tests PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_buffer_smoke
+    Backends/Vulkan/VulkanBufferSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_buffer_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_buffer_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_buffer_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_buffer_smoke)
+add_test(NAME vulkan.buffer-smoke COMMAND sparrow_vulkan_buffer_smoke)
+set_tests_properties(vulkan.buffer-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)

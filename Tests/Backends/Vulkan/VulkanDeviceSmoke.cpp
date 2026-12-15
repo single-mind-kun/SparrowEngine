@@ -38,6 +38,7 @@ int main() {
 
     sparrow::vulkan::RealVulkanDeviceApi deviceApi;
     sparrow::vulkan::RealVulkanCommandApi commandApi;
+    sparrow::vulkan::RealVulkanBufferApi bufferApi;
     auto candidates = deviceApi.EnumeratePhysicalDevices(backend.Value()->InstanceHandle(), backend.Value()->SurfaceHandle());
     auto selected = sparrow::vulkan::SelectDevice(candidates);
     if (!selected) {
@@ -49,7 +50,7 @@ int main() {
         return 2;
     }
 
-    auto device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, selected.Value(), plan.Value());
+    auto device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, selected.Value(), plan.Value());
     if (!device) {
         return 2;
     }

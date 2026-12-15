@@ -3,6 +3,7 @@
 #include "VulkanQueue.h"
 #include "VulkanSynchronization.h"
 
+#include "../../Fakes/Vulkan/FakeVulkanBufferApi.h"
 #include "../../Fakes/Vulkan/FakeVulkanCommandApi.h"
 #include "../../Fakes/Vulkan/FakeVulkanDeviceApi.h"
 #include "../../TestSupport/TestHarness.h"
@@ -18,6 +19,7 @@ namespace {
 struct Fixture {
     sparrow::test::FakeVulkanDeviceApi deviceApi;
     sparrow::test::FakeVulkanCommandApi commandApi;
+    sparrow::test::FakeVulkanBufferApi bufferApi;
     std::unique_ptr<sparrow::vulkan::VulkanDevice> device;
 
     Fixture() {
@@ -33,7 +35,7 @@ struct Fixture {
         plan.graphicsFamily = 0;
         plan.presentFamily = 0;
         plan.uniqueFamilies = {0};
-        device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, info, plan).Value();
+        device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, info, plan).Value();
     }
 };
 

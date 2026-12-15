@@ -2,6 +2,8 @@
 
 #include <Sparrow/Foundation/Result.h>
 
+#include <Sparrow/RHI/Buffer.h>
+
 #include <memory>
 
 namespace sparrow::rhi {
@@ -21,6 +23,7 @@ public:
     virtual sparrow::Result<std::unique_ptr<ICommandList>> CreateCommandList() = 0;
     virtual sparrow::Result<std::unique_ptr<IFence>> CreateFence() = 0;
     virtual sparrow::Result<std::unique_ptr<ISemaphore>> CreateBinarySemaphore() = 0;
+    virtual sparrow::Result<std::unique_ptr<IBuffer>> CreateBuffer(const BufferDesc& desc) = 0;
 
 protected:
     IDevice() = default;

@@ -2,6 +2,7 @@
 #include "VulkanQueue.h"
 #include "VulkanSwapchain.h"
 
+#include "../../Fakes/Vulkan/FakeVulkanBufferApi.h"
 #include "../../Fakes/Vulkan/FakeVulkanCommandApi.h"
 #include "../../Fakes/Vulkan/FakeVulkanDeviceApi.h"
 #include "../../Fakes/Vulkan/FakeVulkanSwapchainApi.h"
@@ -26,7 +27,7 @@ std::unique_ptr<sparrow::vulkan::VulkanSwapchain> MakeSwapchain(sparrow::test::F
     return sparrow::vulkan::VulkanSwapchain::Create(api, reinterpret_cast<VkDevice>(0x1), reinterpret_cast<VkSurfaceKHR>(0x2), 0, 0, ValidDesc()).Value();
 }
 
-std::unique_ptr<sparrow::vulkan::VulkanDevice> MakeDevice(sparrow::test::FakeVulkanDeviceApi& deviceApi, sparrow::test::FakeVulkanCommandApi& commandApi) {
+std::unique_ptr<sparrow::vulkan::VulkanDevice> MakeDevice(sparrow::test::FakeVulkanDeviceApi& deviceApi, sparrow::test::FakeVulkanCommandApi& commandApi, sparrow::test::FakeVulkanBufferApi& bufferApi) {
     sparrow::vulkan::PhysicalDeviceInfo info;
     info.stableId = 0;
     info.name = "Test";
@@ -39,7 +40,7 @@ std::unique_ptr<sparrow::vulkan::VulkanDevice> MakeDevice(sparrow::test::FakeVul
     plan.graphicsFamily = 0;
     plan.presentFamily = 0;
     plan.uniqueFamilies = {0};
-    return sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, info, plan).Value();
+    return sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, info, plan).Value();
 }
 
 }  // namespace
@@ -64,7 +65,8 @@ SP_TEST(acquire_success_has_image) {
 SP_TEST(present_suboptimal_is_recoverable) {
     sparrow::test::FakeVulkanDeviceApi deviceApi;
     sparrow::test::FakeVulkanCommandApi commandApi;
-    auto device = MakeDevice(deviceApi, commandApi);
+    sparrow::test::FakeVulkanBufferApi bufferApi;
+    auto device = MakeDevice(deviceApi, commandApi, bufferApi);
     auto queue = device->CreateGraphicsQueue();
     sparrow::test::FakeVulkanSwapchainApi swapchainApi;
     swapchainApi.presentResult = VK_SUBOPTIMAL_KHR;
@@ -74,7 +76,8 @@ SP_TEST(present_suboptimal_is_recoverable) {
 SP_TEST(present_success) {
     sparrow::test::FakeVulkanDeviceApi deviceApi;
     sparrow::test::FakeVulkanCommandApi commandApi;
-    auto device = MakeDevice(deviceApi, commandApi);
+    sparrow::test::FakeVulkanBufferApi bufferApi;
+    auto device = MakeDevice(deviceApi, commandApi, bufferApi);
     auto queue = device->CreateGraphicsQueue();
     sparrow::test::FakeVulkanSwapchainApi swapchainApi;
     swapchainApi.presentResult = VK_SUCCESS;

@@ -45,7 +45,12 @@ public:
 
     VkResult QueueWaitIdle(VkQueue) override { return VK_SUCCESS; }
 
+    VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t) override {
+        return physicalDevice;
+    }
+
     std::vector<sparrow::vulkan::PhysicalDeviceInfo> devices;
+    VkPhysicalDevice physicalDevice = reinterpret_cast<VkPhysicalDevice>(0x1);
     VkResult createResult = VK_SUCCESS;
     std::vector<std::string> enabledExtensions;
     bool dynamicRenderingEnabled = false;

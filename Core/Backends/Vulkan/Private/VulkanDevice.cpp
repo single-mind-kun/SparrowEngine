@@ -9,6 +9,7 @@ namespace sparrow::vulkan {
 sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     IVulkanDeviceApi& api,
     IVulkanCommandApi& commandApi,
+    IVulkanBufferApi& bufferApi,
     const PhysicalDeviceInfo& info,
     const QueuePlan& plan) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
@@ -49,7 +50,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     api.GetDeviceQueue(device, plan.graphicsFamily, 0, &graphicsQueue);
     api.GetDeviceQueue(device, plan.presentFamily, 0, &presentQueue);
 
-    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, device, graphicsQueue, presentQueue, plan.graphicsFamily));
+    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, bufferApi, device, graphicsQueue, presentQueue));
 
     auto commandPool = VulkanCommandPool::Create(commandApi, device, plan.graphicsFamily);
     if (!commandPool) {
@@ -57,18 +58,23 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     }
     owner->commandPool_ = std::move(commandPool).Value();
 
+    owner->physicalDevice_ = api.PhysicalDeviceHandle(info.stableId);
+    bufferApi.GetPhysicalDeviceMemoryProperties(owner->physicalDevice_, &owner->memoryProperties_);
+    VkPhysicalDeviceProperties properties{};
+    bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
+    owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
+
     return owner;
 }
 
-VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue, std::uint32_t graphicsFamily)
+VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
     : api_(api),
       commandApi_(commandApi),
+      bufferApi_(bufferApi),
       device_(device),
       graphicsQueue_(graphicsQueue),
       presentQueue_(presentQueue),
-      alive_(std::make_shared<std::atomic<bool>>(true)) {
-    (void)graphicsFamily;
-}
+      alive_(std::make_shared<std::atomic<bool>>(true)) {}
 
 VulkanDevice::~VulkanDevice() {
     commandPool_.reset();
@@ -125,6 +131,18 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::ISemaphore>> VulkanDevice::CreateB
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreateSemaphore failed"}.WithContext("vkCreateSemaphore");
     }
     return std::unique_ptr<sparrow::rhi::ISemaphore>(new VulkanSemaphore(commandApi_, device_, semaphore));
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> VulkanDevice::CreateBuffer(const sparrow::rhi::BufferDesc& desc) {
+    auto validation = sparrow::rhi::ValidateBufferDesc(desc);
+    if (!validation) {
+        return validation.ErrorValue();
+    }
+    auto buffer = VulkanBuffer::Create(bufferApi_, device_, memoryProperties_, nonCoherentAtomSize_, desc);
+    if (!buffer) {
+        return buffer.ErrorValue();
+    }
+    return std::unique_ptr<sparrow::rhi::IBuffer>(std::move(buffer).Value());
 }
 
 }  // namespace sparrow::vulkan

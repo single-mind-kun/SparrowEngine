@@ -41,6 +41,14 @@ public:
         return std::unique_ptr<sparrow::rhi::ISemaphore>(new FakeSemaphore(ownerId_));
     }
 
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> CreateBuffer(const sparrow::rhi::BufferDesc& desc) override {
+        auto validation = sparrow::rhi::ValidateBufferDesc(desc);
+        if (!validation) {
+            return validation.ErrorValue();
+        }
+        return std::unique_ptr<sparrow::rhi::IBuffer>(new FakeBuffer(ownerId_, desc));
+    }
+
     std::unique_ptr<FakeQueue> CreateQueue() {
         return std::make_unique<FakeQueue>(ownerId_);
     }

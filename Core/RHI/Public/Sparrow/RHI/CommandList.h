@@ -1,8 +1,14 @@
 #pragma once
 
 #include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/RenderingCommands.h>
+
+#include <cstdint>
 
 namespace sparrow::rhi {
+
+class IBuffer;
+class IGraphicsPipeline;
 
 enum class CommandListState {
     Initial,
@@ -23,6 +29,12 @@ public:
     virtual sparrow::Result<void> Begin() = 0;
     virtual sparrow::Result<void> End() = 0;
     virtual CommandListState State() const = 0;
+
+    virtual sparrow::Result<void> BeginRendering(const RenderingTarget& target) = 0;
+    virtual sparrow::Result<void> EndRendering() = 0;
+    virtual sparrow::Result<void> BindPipeline(const IGraphicsPipeline* pipeline) = 0;
+    virtual sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const IBuffer* buffer, std::uint64_t offset) = 0;
+    virtual sparrow::Result<void> Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) = 0;
 
 protected:
     ICommandList() = default;

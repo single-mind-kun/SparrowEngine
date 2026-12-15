@@ -28,6 +28,13 @@ public:
     virtual VkResult CreateBinarySemaphore(VkDevice device, const VkSemaphoreCreateInfo* info, VkSemaphore* out) = 0;
     virtual void DestroySemaphore(VkDevice device, VkSemaphore semaphore) = 0;
     virtual VkResult QueueSubmit(VkQueue queue, std::uint32_t count, const VkSubmitInfo* submits, VkFence fence) = 0;
+    virtual void CmdBeginRendering(VkCommandBuffer buffer, const VkRenderingInfo* info) = 0;
+    virtual void CmdEndRendering(VkCommandBuffer buffer) = 0;
+    virtual void CmdBindPipeline(VkCommandBuffer buffer, VkPipelineBindPoint point, VkPipeline pipeline) = 0;
+    virtual void CmdBindVertexBuffers(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkBuffer* buffers, const VkDeviceSize* offsets) = 0;
+    virtual void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) = 0;
+    virtual void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) = 0;
+    virtual void CmdSetScissor(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkRect2D* scissors) = 0;
 };
 
 // 真实 Vulkan loader。
@@ -48,6 +55,13 @@ public:
     VkResult CreateBinarySemaphore(VkDevice device, const VkSemaphoreCreateInfo* info, VkSemaphore* out) override { return vkCreateSemaphore(device, info, nullptr, out); }
     void DestroySemaphore(VkDevice device, VkSemaphore semaphore) override { vkDestroySemaphore(device, semaphore, nullptr); }
     VkResult QueueSubmit(VkQueue queue, std::uint32_t count, const VkSubmitInfo* submits, VkFence fence) override { return vkQueueSubmit(queue, count, submits, fence); }
+    void CmdBeginRendering(VkCommandBuffer buffer, const VkRenderingInfo* info) override { vkCmdBeginRendering(buffer, info); }
+    void CmdEndRendering(VkCommandBuffer buffer) override { vkCmdEndRendering(buffer); }
+    void CmdBindPipeline(VkCommandBuffer buffer, VkPipelineBindPoint point, VkPipeline pipeline) override { vkCmdBindPipeline(buffer, point, pipeline); }
+    void CmdBindVertexBuffers(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkBuffer* buffers, const VkDeviceSize* offsets) override { vkCmdBindVertexBuffers(buffer, first, count, buffers, offsets); }
+    void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) override { vkCmdDraw(buffer, vertexCount, instanceCount, firstVertex, firstInstance); }
+    void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) override { vkCmdSetViewport(buffer, first, count, viewports); }
+    void CmdSetScissor(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkRect2D* scissors) override { vkCmdSetScissor(buffer, first, count, scissors); }
 };
 
 }  // namespace sparrow::vulkan

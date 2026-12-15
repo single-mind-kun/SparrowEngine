@@ -10,6 +10,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     IVulkanDeviceApi& api,
     IVulkanCommandApi& commandApi,
     IVulkanBufferApi& bufferApi,
+    IVulkanPipelineApi& pipelineApi,
     const PhysicalDeviceInfo& info,
     const QueuePlan& plan) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
@@ -50,7 +51,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     api.GetDeviceQueue(device, plan.graphicsFamily, 0, &graphicsQueue);
     api.GetDeviceQueue(device, plan.presentFamily, 0, &presentQueue);
 
-    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, bufferApi, device, graphicsQueue, presentQueue));
+    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, bufferApi, pipelineApi, device, graphicsQueue, presentQueue));
 
     auto commandPool = VulkanCommandPool::Create(commandApi, device, plan.graphicsFamily);
     if (!commandPool) {
@@ -67,10 +68,11 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     return owner;
 }
 
-VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
+VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, IVulkanPipelineApi& pipelineApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
     : api_(api),
       commandApi_(commandApi),
       bufferApi_(bufferApi),
+      pipelineApi_(pipelineApi),
       device_(device),
       graphicsQueue_(graphicsQueue),
       presentQueue_(presentQueue),
@@ -143,6 +145,47 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> VulkanDevice::CreateBuff
         return buffer.ErrorValue();
     }
     return std::unique_ptr<sparrow::rhi::IBuffer>(std::move(buffer).Value());
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> VulkanDevice::CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) {
+    auto validation = sparrow::rhi::ValidateShaderModule(desc);
+    if (!validation) {
+        return validation.ErrorValue();
+    }
+    auto module = VulkanShaderModule::Create(pipelineApi_, device_, desc);
+    if (!module) {
+        return module.ErrorValue();
+    }
+    return std::unique_ptr<sparrow::rhi::IShaderModule>(std::move(module).Value());
+}
+
+sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> VulkanDevice::CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) {
+    auto validation = sparrow::rhi::ValidateGraphicsPipeline(desc);
+    if (!validation) {
+        return validation.ErrorValue();
+    }
+    VkFormat colorFormat = VK_FORMAT_UNDEFINED;
+    switch (desc.colorFormat) {
+        case sparrow::rhi::ColorFormat::Bgra8Srgb:
+            colorFormat = VK_FORMAT_B8G8R8A8_SRGB;
+            break;
+        case sparrow::rhi::ColorFormat::Bgra8Unorm:
+            colorFormat = VK_FORMAT_B8G8R8A8_UNORM;
+            break;
+        case sparrow::rhi::ColorFormat::Rgba8Srgb:
+            colorFormat = VK_FORMAT_R8G8B8A8_SRGB;
+            break;
+        case sparrow::rhi::ColorFormat::Rgba8Unorm:
+            colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
+            break;
+        default:
+            break;
+    }
+    auto pipeline = VulkanPipeline::Create(pipelineApi_, device_, desc, colorFormat);
+    if (!pipeline) {
+        return pipeline.ErrorValue();
+    }
+    return std::unique_ptr<sparrow::rhi::IGraphicsPipeline>(std::move(pipeline).Value());
 }
 
 }  // namespace sparrow::vulkan

@@ -29,6 +29,7 @@ public:
 
     std::uint32_t ImageCount() const { return static_cast<std::uint32_t>(views_.size()); }
     VkImageView ImageView(std::uint32_t index) const;
+    VkImage Image(std::uint32_t index) const;
     VkSwapchainKHR Handle() const { return swapchain_; }
     const sparrow::rhi::SwapchainDesc& Description() const { return desc_; }
 
@@ -41,6 +42,7 @@ private:
     VkDevice device_;
     VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
     std::vector<VkImageView> views_;
+    std::vector<VkImage> images_;
     sparrow::rhi::SwapchainDesc desc_;
 };
 

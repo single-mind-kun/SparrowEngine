@@ -9,7 +9,10 @@
 #include "VulkanCommandApi.h"
 #include "VulkanCommandList.h"
 #include "VulkanDeviceApi.h"
+#include "VulkanPipeline.h"
+#include "VulkanPipelineApi.h"
 #include "VulkanQueue.h"
+#include "VulkanShaderModule.h"
 #include "VulkanSynchronization.h"
 
 #include <atomic>
@@ -27,6 +30,7 @@ public:
         IVulkanDeviceApi& api,
         IVulkanCommandApi& commandApi,
         IVulkanBufferApi& bufferApi,
+        IVulkanPipelineApi& pipelineApi,
         const PhysicalDeviceInfo& info,
         const QueuePlan& plan);
 
@@ -39,15 +43,18 @@ public:
     sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> CreateFence() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::ISemaphore>> CreateBinarySemaphore() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> CreateBuffer(const sparrow::rhi::BufferDesc& desc) override;
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override;
+    sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
 
     VkDevice Handle() const { return device_; }
 
 private:
-    VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue);
+    VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, IVulkanPipelineApi& pipelineApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue);
 
     IVulkanDeviceApi& api_;
     IVulkanCommandApi& commandApi_;
     IVulkanBufferApi& bufferApi_;
+    IVulkanPipelineApi& pipelineApi_;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue graphicsQueue_ = VK_NULL_HANDLE;
     VkQueue presentQueue_ = VK_NULL_HANDLE;

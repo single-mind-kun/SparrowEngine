@@ -18,6 +18,8 @@ enum class ErrorCode {
     OutOfRange,
     ResourceInUse,
     NoCompatibleMemoryType,
+    InvalidShaderCode,
+    InvalidPipelineDescription,
 };
 
 struct Error {

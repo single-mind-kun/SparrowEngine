@@ -12,6 +12,11 @@ constexpr const char* kRequiredExtensions[] = {
     VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
 };
 
+// 验证消息转发到 Foundation 全局日志。
+sparrow::LogSink ForwardingSink() {
+    return [](const sparrow::LogRecord& record) { sparrow::WriteLog(record); };
+}
+
 }  // namespace
 
 sparrow::Result<std::unique_ptr<VulkanBackend>> VulkanBackend::Create(
@@ -28,13 +33,13 @@ sparrow::Result<std::unique_ptr<VulkanBackend>> VulkanBackend::Create(
     backend->instance_ = std::move(instance).Value();
 
     if (desc.enableValidation) {
-        auto diagnostics = VulkanDiagnostics::Create(api, backend->instance_->Handle(), sparrow::LogSink{});
+        auto diagnostics = VulkanDiagnostics::Create(api, backend->instance_->Handle(), ForwardingSink());
         if (!diagnostics) {
             return diagnostics.ErrorValue();
         }
         backend->diagnostics_ = std::move(diagnostics).Value();
     } else {
-        backend->diagnostics_ = std::unique_ptr<VulkanDiagnostics>(new VulkanDiagnostics(sparrow::LogSink{}));
+        backend->diagnostics_ = std::unique_ptr<VulkanDiagnostics>(new VulkanDiagnostics(ForwardingSink()));
     }
 
     return backend;

@@ -1,0 +1,47 @@
+#pragma once
+
+#include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/Swapchain.h>
+
+#include "VulkanSwapchainApi.h"
+
+#include <cstdint>
+#include <memory>
+#include <vector>
+
+namespace sparrow::vulkan {
+
+// Swapchain owner：持有 VkSwapchainKHR 与 ImageView，不拥有交换图像。
+class VulkanSwapchain {
+public:
+    VulkanSwapchain(const VulkanSwapchain&) = delete;
+    VulkanSwapchain& operator=(const VulkanSwapchain&) = delete;
+
+    static sparrow::Result<std::unique_ptr<VulkanSwapchain>> Create(
+        IVulkanSwapchainApi& api,
+        VkDevice device,
+        VkSurfaceKHR surface,
+        std::uint32_t graphicsFamily,
+        std::uint32_t presentFamily,
+        const sparrow::rhi::SwapchainDesc& desc);
+
+    ~VulkanSwapchain();
+
+    std::uint32_t ImageCount() const { return static_cast<std::uint32_t>(views_.size()); }
+    VkImageView ImageView(std::uint32_t index) const;
+    VkSwapchainKHR Handle() const { return swapchain_; }
+    const sparrow::rhi::SwapchainDesc& Description() const { return desc_; }
+
+    sparrow::rhi::AcquireResult Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore);
+
+private:
+    VulkanSwapchain(IVulkanSwapchainApi& api, VkDevice device, VkSwapchainKHR swapchain, sparrow::rhi::SwapchainDesc desc);
+
+    IVulkanSwapchainApi& api_;
+    VkDevice device_;
+    VkSwapchainKHR swapchain_ = VK_NULL_HANDLE;
+    std::vector<VkImageView> views_;
+    sparrow::rhi::SwapchainDesc desc_;
+};
+
+}  // namespace sparrow::vulkan

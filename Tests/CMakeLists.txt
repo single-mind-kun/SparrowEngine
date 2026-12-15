@@ -404,3 +404,46 @@ target_link_libraries(sparrow_vulkan_device_smoke PRIVATE sparrow::backend_vulka
 sparrow_enable_warnings(sparrow_vulkan_device_smoke)
 add_test(NAME vulkan.device-smoke COMMAND sparrow_vulkan_device_smoke)
 set_tests_properties(vulkan.device-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+add_executable(sparrow_vulkan_swapchain_selector
+    Backends/Vulkan/SwapchainSelectorTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_swapchain_selector PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_swapchain_selector PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_swapchain_selector PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_swapchain_selector)
+add_test(NAME vulkan.swapchain-selector COMMAND sparrow_vulkan_swapchain_selector)
+set_tests_properties(vulkan.swapchain-selector PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_swapchain_lifecycle
+    Backends/Vulkan/SwapchainLifecycleTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_swapchain_lifecycle PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_swapchain_lifecycle PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_swapchain_lifecycle PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_swapchain_lifecycle)
+add_test(NAME vulkan.swapchain-lifecycle COMMAND sparrow_vulkan_swapchain_lifecycle)
+set_tests_properties(vulkan.swapchain-lifecycle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_swapchain_status
+    Backends/Vulkan/SwapchainStatusTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_swapchain_status PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_swapchain_status PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_swapchain_status PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_swapchain_status)
+add_test(NAME vulkan.swapchain-status COMMAND sparrow_vulkan_swapchain_status)
+set_tests_properties(vulkan.swapchain-status PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_swapchain_smoke
+    Backends/Vulkan/VulkanSwapchainSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_swapchain_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_swapchain_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_swapchain_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_swapchain_smoke)
+add_test(NAME vulkan.swapchain-smoke COMMAND sparrow_vulkan_swapchain_smoke)
+set_tests_properties(vulkan.swapchain-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)

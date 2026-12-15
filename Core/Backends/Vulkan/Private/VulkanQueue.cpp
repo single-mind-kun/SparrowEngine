@@ -19,4 +19,30 @@ sparrow::Result<void> VulkanQueue::WaitIdle() {
     return {};
 }
 
+sparrow::rhi::PresentStatus VulkanQueue::Present(IVulkanSwapchainApi& api, VkSwapchainKHR swapchain, std::uint32_t imageIndex, VkSemaphore waitSemaphore) {
+    if (!alive_ || !alive_->load()) {
+        return sparrow::rhi::PresentStatus::Error;
+    }
+
+    VkPresentInfoKHR presentInfo{};
+    presentInfo.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = &waitSemaphore;
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = &swapchain;
+    presentInfo.pImageIndices = &imageIndex;
+
+    const VkResult result = api.QueuePresentKHR(queue_, &presentInfo);
+    switch (result) {
+        case VK_SUCCESS:
+            return sparrow::rhi::PresentStatus::Success;
+        case VK_SUBOPTIMAL_KHR:
+            return sparrow::rhi::PresentStatus::Suboptimal;
+        case VK_ERROR_OUT_OF_DATE_KHR:
+            return sparrow::rhi::PresentStatus::OutOfDate;
+        default:
+            return sparrow::rhi::PresentStatus::Error;
+    }
+}
+
 }  // namespace sparrow::vulkan

@@ -2,6 +2,8 @@
 
 #include "PhysicalDeviceInfo.h"
 
+#define NOMINMAX
+#define VK_USE_PLATFORM_WIN32_KHR
 #include <vulkan/vulkan.h>
 
 #include <cstdint>
@@ -60,6 +62,10 @@ public:
 
     VkResult QueueWaitIdle(VkQueue queue) override {
         return vkQueueWaitIdle(queue);
+    }
+
+    VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) const {
+        return stableId < physicalDevices_.size() ? physicalDevices_[stableId] : VK_NULL_HANDLE;
     }
 
 private:

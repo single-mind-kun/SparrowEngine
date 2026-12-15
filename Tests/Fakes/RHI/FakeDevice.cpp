@@ -4,7 +4,9 @@
 
 namespace sparrow::test {
 
-FakeDevice::FakeDevice(FakeBackend& backend) : backend_(&backend) {}
+FakeDevice::FakeDevice() : ownerId_(NextOwnerId()) {}
+
+FakeDevice::FakeDevice(FakeBackend& backend) : backend_(&backend), ownerId_(NextOwnerId()) {}
 
 FakeDevice::~FakeDevice() {
     if (backend_ != nullptr) {

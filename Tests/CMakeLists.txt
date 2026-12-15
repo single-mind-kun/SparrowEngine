@@ -447,3 +447,35 @@ target_link_libraries(sparrow_vulkan_swapchain_smoke PRIVATE sparrow::backend_vu
 sparrow_enable_warnings(sparrow_vulkan_swapchain_smoke)
 add_test(NAME vulkan.swapchain-smoke COMMAND sparrow_vulkan_swapchain_smoke)
 set_tests_properties(vulkan.swapchain-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
+add_executable(sparrow_rhi_command_contract
+    RHI/CommandContractTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_rhi_command_contract PRIVATE cxx_std_17)
+target_link_libraries(sparrow_rhi_command_contract PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_rhi_command_contract)
+add_test(NAME rhi.command-contract COMMAND sparrow_rhi_command_contract)
+set_tests_properties(rhi.command-contract PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_command_tests
+    Backends/Vulkan/VulkanCommandTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_vulkan_command_tests PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_command_tests PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_command_tests PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_command_tests)
+add_test(NAME vulkan.command-lifecycle COMMAND sparrow_vulkan_command_tests)
+set_tests_properties(vulkan.command-lifecycle PROPERTIES LABELS "unit")
+
+add_executable(sparrow_vulkan_command_submit_smoke
+    Backends/Vulkan/VulkanCommandSubmitSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_command_submit_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_command_submit_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_command_submit_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_command_submit_smoke)
+add_test(NAME vulkan.command-submit-smoke COMMAND sparrow_vulkan_command_submit_smoke)
+set_tests_properties(vulkan.command-submit-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)

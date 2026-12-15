@@ -10,6 +10,8 @@ add_library(sparrow_backend_vulkan STATIC
     Private/VulkanQueue.cpp
     Private/SwapchainSelector.cpp
     Private/VulkanSwapchain.cpp
+    Private/VulkanCommandList.cpp
+    Private/VulkanSynchronization.cpp
 )
 add_library(sparrow::backend_vulkan ALIAS sparrow_backend_vulkan)
 

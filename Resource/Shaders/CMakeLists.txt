@@ -15,3 +15,10 @@ add_custom_target(sparrow_shaders DEPENDS
     "${SPARROW_SHADER_STAGING_DIR}/MvpTriangle.vert.spv"
     "${SPARROW_SHADER_STAGING_DIR}/MvpTriangle.frag.spv"
 )
+
+# Install the compiled SPIR-V into the relocatable `assets/shaders` directory.
+# The staging outputs exist after the build (SandBox depends on sparrow_shaders).
+install(FILES
+    "${SPARROW_SHADER_STAGING_DIR}/MvpTriangle.vert.spv"
+    "${SPARROW_SHADER_STAGING_DIR}/MvpTriangle.frag.spv"
+    DESTINATION assets/shaders)

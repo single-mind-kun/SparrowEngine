@@ -11,6 +11,7 @@ target_compile_features(sparrow_platform PUBLIC cxx_std_17)
 target_include_directories(sparrow_platform
     PUBLIC
         "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/Public>"
+        "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/Private"
 )
@@ -40,3 +41,9 @@ target_link_libraries(sparrow_platform
 )
 
 sparrow_enable_warnings(sparrow_platform)
+
+# Installed for structural completeness (SandBox links it statically), but not
+# exported: its private GLFW dependency must not leak into the public package.
+install(TARGETS sparrow_platform
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY Public/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})

@@ -645,3 +645,43 @@ set_tests_properties(application.sandbox-300-frames PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:SandBox>"
     LABELS "integration;gpu;smoke"
     TIMEOUT 120)
+
+# --- Install layout & packaging (P1.C17) ---
+
+add_executable(sparrow_asset_root_tests
+    Applications/AssetRootTests.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_asset_root_tests PRIVATE cxx_std_17)
+sparrow_enable_warnings(sparrow_asset_root_tests)
+add_test(NAME application.asset-root COMMAND sparrow_asset_root_tests)
+set_tests_properties(application.asset-root PROPERTIES LABELS "unit")
+
+add_test(NAME install.layout
+    COMMAND ${CMAKE_COMMAND}
+        -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckInstallLayout.cmake)
+set_tests_properties(install.layout PROPERTIES LABELS "install" TIMEOUT 300)
+
+add_test(NAME install.consumer
+    COMMAND ${CMAKE_COMMAND}
+        -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR}
+        -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR}
+        -DCONFIG=$<CONFIG>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckInstallConsumer.cmake)
+set_tests_properties(install.consumer PROPERTIES LABELS "install" TIMEOUT 300)
+
+add_test(NAME install.missing-asset
+    COMMAND ${CMAKE_COMMAND}
+        -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckInstallMissingAsset.cmake)
+set_tests_properties(install.missing-asset PROPERTIES LABELS "install;gpu" TIMEOUT 300)
+
+add_test(NAME package.zip
+    COMMAND ${CMAKE_COMMAND}
+        -DSPARROW_BINARY_DIR=${CMAKE_BINARY_DIR}
+        -DCONFIG=$<CONFIG>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckPackage.cmake)
+set_tests_properties(package.zip PROPERTIES LABELS "package" TIMEOUT 600)

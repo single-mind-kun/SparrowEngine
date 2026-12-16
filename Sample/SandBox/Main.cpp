@@ -6,6 +6,12 @@
 #include <Sparrow/Renderer/Renderer.h>
 #include <Sparrow/Vulkan/RegisterVulkanBackend.h>
 
+#include "AssetRoot.h"
+
+#define NOMINMAX
+#include <windows.h>
+
+#include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <string>
@@ -16,19 +22,49 @@ namespace {
 
 class FileAssetReader : public sparrow::renderer::IAssetReader {
 public:
+    explicit FileAssetReader(std::vector<std::string> roots) : roots_(std::move(roots)) {}
+
     sparrow::Result<std::vector<std::byte>> Read(const char* path) override {
-        std::ifstream file(path, std::ios::binary);
-        if (!file) {
-            return sparrow::Error{sparrow::ErrorCode::NotFound, std::string("missing asset: ") + path};
+        std::string searched;
+        for (const auto& root : roots_) {
+            const auto full = sparrow::sandbox::JoinPath(root, path);
+            std::ifstream file(full, std::ios::binary);
+            if (!file) {
+                if (!searched.empty()) {
+                    searched += "; ";
+                }
+                searched += full;
+                continue;
+            }
+            file.seekg(0, std::ios::end);
+            const auto size = file.tellg();
+            file.seekg(0, std::ios::beg);
+            std::vector<std::byte> data(static_cast<std::size_t>(size));
+            file.read(reinterpret_cast<char*>(data.data()), size);
+            return data;
         }
-        file.seekg(0, std::ios::end);
-        const auto size = file.tellg();
-        file.seekg(0, std::ios::beg);
-        std::vector<std::byte> data(static_cast<std::size_t>(size));
-        file.read(reinterpret_cast<char*>(data.data()), size);
-        return data;
+        return sparrow::Error{sparrow::ErrorCode::NotFound,
+            std::string("missing asset '") + path + "' (searched: " + searched + ")"};
     }
+
+private:
+    std::vector<std::string> roots_;
 };
+
+// Returns the directory containing the running executable (empty on failure).
+std::string ExecutableDir() {
+    char buffer[MAX_PATH];
+    const DWORD len = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) {
+        return {};
+    }
+    std::string path(buffer, len);
+    const auto pos = path.find_last_of("/\\");
+    if (pos == std::string::npos) {
+        return {};
+    }
+    return path.substr(0, pos);
+}
 
 constexpr int kExitSuccess = 0;
 constexpr int kExitArgument = 2;
@@ -40,6 +76,7 @@ constexpr int kExitValidation = 5;
 
 int main(int argc, char** argv) {
     std::uint64_t frameLimit = 0;
+    std::string assetRoot;
     for (int i = 1; i < argc; ++i) {
         if (std::string(argv[i]) == "--frames") {
             if (i + 1 >= argc) {
@@ -51,6 +88,12 @@ int main(int argc, char** argv) {
                 return kExitArgument;
             }
             frameLimit = n;
+            ++i;
+        } else if (std::string(argv[i]) == "--asset-root") {
+            if (i + 1 >= argc) {
+                return kExitArgument;
+            }
+            assetRoot = argv[i + 1];
             ++i;
         } else {
             return kExitArgument;
@@ -101,6 +144,7 @@ int main(int argc, char** argv) {
 
     auto queue = device.Value()->CreateGraphicsQueue();
     if (!queue) {
+        backend.Value()->ReleaseSwapchain();
         return kExitInit;
     }
 
@@ -111,8 +155,12 @@ int main(int argc, char** argv) {
         return backendPtr->CreateSwapchain(desc);
     });
 
-    FileAssetReader assets;
-    if (!renderer.InitializeMvpTriangle(assets)) {
+    FileAssetReader assets(sparrow::sandbox::AssetRootCandidates(ExecutableDir(), assetRoot));
+    auto init = renderer.InitializeMvpTriangle(assets);
+    if (!init) {
+        std::fprintf(stderr, "SandBox: %s\n", init.ErrorValue().message.c_str());
+        queue.Value()->WaitIdle();
+        backend.Value()->ReleaseSwapchain();
         return kExitInit;
     }
 
@@ -126,6 +174,8 @@ int main(int argc, char** argv) {
         }
         auto status = renderer.RenderFrame();
         if (!status) {
+            queue.Value()->WaitIdle();
+            backend.Value()->ReleaseSwapchain();
             return kExitRuntime;
         }
         if (status.Value() == sparrow::renderer::FrameStatus::Rendered) {

@@ -52,11 +52,30 @@ sparrow::Result<std::unique_ptr<TrianglePass>> TrianglePass::Create(
     }
 
     auto pass = std::unique_ptr<TrianglePass>(new TrianglePass());
+    pass->device_ = &device;
+    pass->pipelineFormat_ = colorFormat;
     pass->vertex_ = std::move(vertex).Value();
     pass->fragment_ = std::move(fragment).Value();
     pass->vertexBuffer_ = std::move(vertexBuffer).Value();
     pass->pipeline_ = std::move(pipeline).Value();
     return pass;
+}
+
+sparrow::Result<void> TrianglePass::RecreatePipeline(sparrow::rhi::ColorFormat format) {
+    if (format == pipelineFormat_) {
+        return {};
+    }
+    auto layout = TriangleVertexLayout();
+    layout.vertex = vertex_.get();
+    layout.fragment = fragment_.get();
+    layout.colorFormat = format;
+    auto pipeline = device_->CreateGraphicsPipeline(layout);
+    if (!pipeline) {
+        return pipeline.ErrorValue();
+    }
+    pipeline_ = std::move(pipeline).Value();
+    pipelineFormat_ = format;
+    return {};
 }
 
 sparrow::Result<void> TrianglePass::Record(sparrow::rhi::ICommandList& commandList, const sparrow::rhi::RenderingTarget& target) {

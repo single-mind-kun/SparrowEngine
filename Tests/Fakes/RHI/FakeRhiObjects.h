@@ -182,12 +182,14 @@ public:
     void* ColorView(std::uint32_t) const override { return colorView; }
     void* ColorImage(std::uint32_t) const override { return colorImage; }
     sparrow::rhi::Extent2D Extent() const override { return extent; }
+    const sparrow::rhi::SwapchainDesc& Description() const override { return description; }
 
     sparrow::rhi::AcquireStatus acquireStatus = sparrow::rhi::AcquireStatus::Success;
     std::uint32_t acquireIndex = 0;
     void* colorView = reinterpret_cast<void*>(0x1);
     void* colorImage = reinterpret_cast<void*>(0x2);
     sparrow::rhi::Extent2D extent{800, 600};
+    sparrow::rhi::SwapchainDesc description{sparrow::rhi::ColorFormat::Bgra8Srgb, sparrow::rhi::PresentMode::Fifo, {800, 600}, 2};
 };
 
 class FakeShaderModule : public FakeRhiObject, public sparrow::rhi::IShaderModule {

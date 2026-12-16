@@ -23,10 +23,13 @@ public:
         sparrow::rhi::ColorFormat colorFormat);
 
     sparrow::Result<void> Record(sparrow::rhi::ICommandList& commandList, const sparrow::rhi::RenderingTarget& target);
+    sparrow::Result<void> RecreatePipeline(sparrow::rhi::ColorFormat format);
 
 private:
     TrianglePass() = default;
 
+    sparrow::rhi::IDevice* device_ = nullptr;
+    sparrow::rhi::ColorFormat pipelineFormat_ = sparrow::rhi::ColorFormat::Unknown;
     std::unique_ptr<sparrow::rhi::IShaderModule> vertex_;
     std::unique_ptr<sparrow::rhi::IShaderModule> fragment_;
     std::unique_ptr<sparrow::rhi::IBuffer> vertexBuffer_;

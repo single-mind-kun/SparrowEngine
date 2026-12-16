@@ -108,6 +108,7 @@ sparrow::Result<sparrow::rhi::ISwapchain*> VulkanBackend::CreateSwapchain(const 
     if (deviceRaw_ == nullptr || swapchainApi_ == nullptr || surface_ == nullptr) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "device or surface not ready"}.WithContext("VulkanBackend::CreateSwapchain");
     }
+    swapchain_.reset();
     auto swapchain = VulkanSwapchain::Create(*swapchainApi_, deviceRaw_->Handle(), SurfaceHandle(), queuePlan_.graphicsFamily, queuePlan_.presentFamily, desc);
     if (!swapchain) {
         return swapchain.ErrorValue();

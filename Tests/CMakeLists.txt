@@ -608,3 +608,28 @@ set_tests_properties(application.mvp-triangle-smoke PROPERTIES
 add_test(NAME application.backend-leak
     COMMAND ${CMAKE_COMMAND} -DSPARROW_SOURCE_DIR=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/CMake/CheckApplicationBackendLeak.cmake)
 set_tests_properties(application.backend-leak PROPERTIES LABELS "architecture")
+
+add_executable(sparrow_renderer_resize_tests
+    Renderer/ResizeTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_renderer_resize_tests PRIVATE cxx_std_17)
+target_link_libraries(sparrow_renderer_resize_tests PRIVATE sparrow::renderer)
+sparrow_enable_warnings(sparrow_renderer_resize_tests)
+add_test(NAME renderer.resize COMMAND sparrow_renderer_resize_tests)
+set_tests_properties(renderer.resize PROPERTIES LABELS "unit")
+
+add_executable(sparrow_resize_smoke
+    Applications/ResizeSmoke.cpp
+)
+target_compile_features(sparrow_resize_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_resize_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_resize_smoke PRIVATE sparrow::renderer sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_resize_smoke)
+add_dependencies(sparrow_resize_smoke sparrow_shaders)
+add_test(NAME application.resize-smoke COMMAND sparrow_resize_smoke)
+set_tests_properties(application.resize-smoke PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:sparrow_resize_smoke>"
+    LABELS "integration;gpu;smoke"
+    TIMEOUT 45)

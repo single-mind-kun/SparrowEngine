@@ -24,6 +24,15 @@ enum class FrameStatus {
     NeedsRecreate,
 };
 
+enum class RendererState {
+    Active,
+    PausedZeroExtent,
+    RecreatePending,
+    Failed,
+};
+
+using SwapchainFactory = std::function<sparrow::Result<sparrow::rhi::ISwapchain*>(const sparrow::rhi::SwapchainDesc&)>;
+
 // 短生命周期帧令牌：不可复制、单次消费，带 generation 校验。
 class FrameToken {
 public:
@@ -80,8 +89,15 @@ public:
     sparrow::Result<void> InitializeMvpTriangle(IAssetReader& assetReader);
     sparrow::Result<FrameStatus> RenderFrame();
 
+    void SetSwapchainFactory(SwapchainFactory factory);
+    void OnFramebufferExtent(sparrow::rhi::Extent2D extent);
+    sparrow::Result<void> Recreate();
+
     bool HasOpenFrame() const { return frameOpen_; }
     std::uint64_t FrameCount() const { return frameCount_; }
+    RendererState State() const { return state_; }
+    sparrow::rhi::Extent2D PendingExtent() const { return pendingExtent_; }
+    std::uint64_t RecreateCount() const { return recreateCount_; }
 
 private:
     struct FrameContext {
@@ -102,6 +118,10 @@ private:
     bool failed_ = false;
     std::array<bool, 2> contextUsed_{false, false};
     std::unique_ptr<TrianglePass> trianglePass_;
+    SwapchainFactory swapchainFactory_;
+    RendererState state_ = RendererState::Active;
+    sparrow::rhi::Extent2D pendingExtent_{};
+    std::uint64_t recreateCount_ = 0;
 };
 
 }  // namespace sparrow::renderer

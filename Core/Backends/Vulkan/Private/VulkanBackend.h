@@ -44,6 +44,7 @@ public:
 
     sparrow::Result<void> CreateSurface(const sparrow::platform::NativeWindowHandle& handle);
     sparrow::Result<sparrow::rhi::ISwapchain*> CreateSwapchain(const sparrow::rhi::SwapchainDesc& desc);
+    void ReleaseSwapchain() { swapchain_.reset(); }
 
     const VulkanDiagnostics& Diagnostics() const { return *diagnostics_; }
     VkInstance InstanceHandle() const { return instance_->Handle(); }

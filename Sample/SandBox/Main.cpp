@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -81,6 +82,11 @@ int main() {
 
     sparrow::renderer::Renderer renderer(swapchain.Value(), device.Value().get(), queue.Value().get());
 
+    auto* backendPtr = backend.Value().get();
+    renderer.SetSwapchainFactory([backendPtr](const sparrow::rhi::SwapchainDesc& desc) -> sparrow::Result<sparrow::rhi::ISwapchain*> {
+        return backendPtr->CreateSwapchain(desc);
+    });
+
     FileAssetReader assets;
     if (!renderer.InitializeMvpTriangle(assets)) {
         return 1;
@@ -88,8 +94,13 @@ int main() {
 
     while (!window.Value()->ShouldClose()) {
         window.Value()->PollEvents();
+        for (auto& event : window.Value()->DrainEvents()) {
+            if (auto* resize = std::get_if<sparrow::platform::FramebufferResizeEvent>(&event)) {
+                renderer.OnFramebufferExtent({resize->extent.width, resize->extent.height});
+            }
+        }
         auto status = renderer.RenderFrame();
-        if (!status || status.Value() == sparrow::renderer::FrameStatus::NeedsRecreate) {
+        if (!status) {
             return 1;
         }
     }

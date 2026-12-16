@@ -27,13 +27,71 @@ sparrow::Result<void> Renderer::InitializeMvpTriangle(IAssetReader& assetReader)
     return {};
 }
 
+void Renderer::SetSwapchainFactory(SwapchainFactory factory) {
+    swapchainFactory_ = std::move(factory);
+}
+
+void Renderer::OnFramebufferExtent(sparrow::rhi::Extent2D extent) {
+    pendingExtent_ = extent;
+    if (extent.width == 0 || extent.height == 0) {
+        state_ = RendererState::PausedZeroExtent;
+    } else {
+        state_ = RendererState::RecreatePending;
+    }
+}
+
+sparrow::Result<void> Renderer::Recreate() {
+    if (!swapchainFactory_) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidState, "no swapchain factory"}.WithContext("Renderer::Recreate");
+    }
+    for (auto& context : contexts_) {
+        context.fence->Wait(UINT64_MAX);
+    }
+    auto waitIdle = queue_->WaitIdle();
+    if (!waitIdle) {
+        return waitIdle.ErrorValue();
+    }
+    auto desc = swapchain_->Description();
+    const auto oldFormat = desc.format;
+    desc.extent = pendingExtent_;
+    auto newSwapchain = swapchainFactory_(desc);
+    if (!newSwapchain) {
+        return newSwapchain.ErrorValue();
+    }
+    swapchain_ = newSwapchain.Value();
+    const auto newFormat = swapchain_->Description().format;
+    if (newFormat != oldFormat) {
+        auto rebuild = trianglePass_->RecreatePipeline(newFormat);
+        if (!rebuild) {
+            return rebuild.ErrorValue();
+        }
+    }
+    state_ = RendererState::Active;
+    recreateCount_++;
+    return {};
+}
+
 sparrow::Result<FrameStatus> Renderer::RenderFrame() {
     if (!trianglePass_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "triangle pass not initialized"}.WithContext("Renderer::RenderFrame");
     }
+    if (state_ == RendererState::PausedZeroExtent) {
+        return FrameStatus::Paused;
+    }
+    if (state_ == RendererState::RecreatePending) {
+        auto recreate = Recreate();
+        if (!recreate) {
+            state_ = RendererState::Failed;
+            return recreate.ErrorValue();
+        }
+    }
     auto begin = BeginFrame();
     if (!begin) {
         return begin.ErrorValue();
+    }
+    if (begin.Value().status == FrameStatus::NeedsRecreate) {
+        state_ = RendererState::RecreatePending;
+        return FrameStatus::NeedsRecreate;
     }
     if (begin.Value().status != FrameStatus::Ready) {
         return begin.Value().status;

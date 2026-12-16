@@ -49,6 +49,7 @@ public:
     virtual void* ColorView(std::uint32_t index) const = 0;
     virtual void* ColorImage(std::uint32_t index) const = 0;
     virtual Extent2D Extent() const = 0;
+    virtual const SwapchainDesc& Description() const = 0;
 
 protected:
     ISwapchain() = default;

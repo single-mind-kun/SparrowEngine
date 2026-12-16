@@ -31,11 +31,11 @@ public:
     void* ColorView(std::uint32_t index) const override;
     void* ColorImage(std::uint32_t index) const override;
     sparrow::rhi::Extent2D Extent() const override { return desc_.extent; }
+    const sparrow::rhi::SwapchainDesc& Description() const override { return desc_; }
     VkImageView ImageView(std::uint32_t index) const;
     VkImage Image(std::uint32_t index) const;
     VkSwapchainKHR Handle() const { return swapchain_; }
     IVulkanSwapchainApi& Api() const { return api_; }
-    const sparrow::rhi::SwapchainDesc& Description() const { return desc_; }
 
     sparrow::rhi::AcquireResult Acquire(const sparrow::rhi::ISemaphore* signalSemaphore) override;
     sparrow::rhi::AcquireResult Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore);

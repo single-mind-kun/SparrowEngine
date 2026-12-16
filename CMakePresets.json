@@ -62,5 +62,14 @@
         "noTestsAction": "error"
       }
     }
+  ],
+  "packagePresets": [
+    {
+      "name": "windows-msvc-release",
+      "displayName": "Package Windows MSVC Release",
+      "configurePreset": "windows-msvc",
+      "configurations": ["Release"],
+      "generators": ["ZIP"]
+    }
   ]
 }

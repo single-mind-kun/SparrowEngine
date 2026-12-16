@@ -1,0 +1,8 @@
+@PACKAGE_INIT@
+
+# SparrowEngine consumer config. Only the Vulkan-free public SDK targets are
+# exported here (foundation, core, rhi, renderer); the platform and Vulkan
+# backend archives are installed but not part of the public package surface.
+include("${CMAKE_CURRENT_LIST_DIR}/SparrowEngineTargets.cmake")
+
+check_required_components(SparrowEngine)

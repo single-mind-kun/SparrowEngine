@@ -16,6 +16,8 @@ target_link_libraries(SandBox
 )
 sparrow_enable_warnings(SandBox)
 
+install(TARGETS SandBox RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+
 # Copy compiled SPIR-V into the runtime assets directory next to the SandBox.
 add_dependencies(SandBox sparrow_shaders)
 add_custom_command(TARGET SandBox POST_BUILD

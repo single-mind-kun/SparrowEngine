@@ -30,9 +30,33 @@ public:
     }
 };
 
+constexpr int kExitSuccess = 0;
+constexpr int kExitArgument = 2;
+constexpr int kExitInit = 3;
+constexpr int kExitRuntime = 4;
+constexpr int kExitValidation = 5;
+
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    std::uint64_t frameLimit = 0;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--frames") {
+            if (i + 1 >= argc) {
+                return kExitArgument;
+            }
+            char* end = nullptr;
+            const auto n = std::strtoull(argv[i + 1], &end, 10);
+            if (end == argv[i + 1] || n == 0) {
+                return kExitArgument;
+            }
+            frameLimit = n;
+            ++i;
+        } else {
+            return kExitArgument;
+        }
+    }
+
     sparrow::SetMinimumLogLevel(sparrow::LogLevel::Info);
 
     sparrow::platform::RegisterGlfwWindowBackend();
@@ -41,7 +65,7 @@ int main() {
 
     auto window = sparrow::platform::WindowFactory::Create({{800, 600}, "SandBox", true});
     if (!window) {
-        return 1;
+        return kExitInit;
     }
 
     sparrow::rhi::BackendCreateDesc backendDesc;
@@ -49,20 +73,20 @@ int main() {
     backendDesc.enableValidation = true;
     auto backend = registry.Create(backendDesc);
     if (!backend) {
-        return 1;
+        return kExitInit;
     }
 
     if (!backend.Value()->CreateSurface(window.Value()->NativeHandle())) {
-        return 1;
+        return kExitInit;
     }
 
     auto adapters = backend.Value()->EnumerateAdapters();
     if (adapters.empty()) {
-        return 1;
+        return kExitInit;
     }
     auto device = backend.Value()->CreateDevice(adapters[0].id);
     if (!device) {
-        return 1;
+        return kExitInit;
     }
 
     sparrow::rhi::SwapchainDesc swapchainDesc;
@@ -72,12 +96,12 @@ int main() {
     swapchainDesc.imageCount = 2;
     auto swapchain = backend.Value()->CreateSwapchain(swapchainDesc);
     if (!swapchain) {
-        return 1;
+        return kExitInit;
     }
 
     auto queue = device.Value()->CreateGraphicsQueue();
     if (!queue) {
-        return 1;
+        return kExitInit;
     }
 
     sparrow::renderer::Renderer renderer(swapchain.Value(), device.Value().get(), queue.Value().get());
@@ -89,9 +113,10 @@ int main() {
 
     FileAssetReader assets;
     if (!renderer.InitializeMvpTriangle(assets)) {
-        return 1;
+        return kExitInit;
     }
 
+    std::uint64_t renderedFrames = 0;
     while (!window.Value()->ShouldClose()) {
         window.Value()->PollEvents();
         for (auto& event : window.Value()->DrainEvents()) {
@@ -101,9 +126,22 @@ int main() {
         }
         auto status = renderer.RenderFrame();
         if (!status) {
-            return 1;
+            return kExitRuntime;
+        }
+        if (status.Value() == sparrow::renderer::FrameStatus::Rendered) {
+            ++renderedFrames;
+            if (frameLimit > 0 && renderedFrames >= frameLimit) {
+                break;
+            }
         }
     }
 
-    return 0;
+    queue.Value()->WaitIdle();
+    const auto errorCount = backend.Value()->DiagnosticsErrorCount();
+    backend.Value()->ReleaseSwapchain();
+
+    if (errorCount != 0) {
+        return kExitValidation;
+    }
+    return kExitSuccess;
 }

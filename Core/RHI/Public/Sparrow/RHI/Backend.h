@@ -26,6 +26,8 @@ public:
     virtual sparrow::Result<std::unique_ptr<IDevice>> CreateDevice(AdapterId adapter) = 0;
     virtual sparrow::Result<void> CreateSurface(const sparrow::platform::NativeWindowHandle& handle) = 0;
     virtual sparrow::Result<ISwapchain*> CreateSwapchain(const SwapchainDesc& desc) = 0;
+    virtual std::uint64_t DiagnosticsErrorCount() const = 0;
+    virtual void ReleaseSwapchain() = 0;
 
 protected:
     IBackend() = default;

@@ -633,3 +633,15 @@ set_tests_properties(application.resize-smoke PROPERTIES
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:sparrow_resize_smoke>"
     LABELS "integration;gpu;smoke"
     TIMEOUT 45)
+
+add_test(NAME application.sandbox-1-frames COMMAND $<TARGET_FILE:SandBox> --frames 1)
+set_tests_properties(application.sandbox-1-frames PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:SandBox>"
+    LABELS "integration;gpu;smoke"
+    TIMEOUT 30)
+
+add_test(NAME application.sandbox-300-frames COMMAND $<TARGET_FILE:SandBox> --frames 300)
+set_tests_properties(application.sandbox-300-frames PROPERTIES
+    WORKING_DIRECTORY "$<TARGET_FILE_DIR:SandBox>"
+    LABELS "integration;gpu;smoke"
+    TIMEOUT 120)

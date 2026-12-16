@@ -209,6 +209,12 @@ sparrow::Result<FrameStatus> Renderer::EndFrame(FrameToken&& token, EncodeFn enc
 
     const auto presentStatus = queue_->Present(swapchain_, token.imageIndex_, context.renderFinished.get());
 
+    auto waitIdle = queue_->WaitIdle();
+    if (!waitIdle) {
+        frameOpen_ = false;
+        return waitIdle.ErrorValue();
+    }
+
     frameOpen_ = false;
     token.Invalidate();
     generation_++;

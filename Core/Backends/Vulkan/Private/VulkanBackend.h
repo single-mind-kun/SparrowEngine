@@ -44,9 +44,10 @@ public:
 
     sparrow::Result<void> CreateSurface(const sparrow::platform::NativeWindowHandle& handle);
     sparrow::Result<sparrow::rhi::ISwapchain*> CreateSwapchain(const sparrow::rhi::SwapchainDesc& desc);
-    void ReleaseSwapchain() { swapchain_.reset(); }
+    void ReleaseSwapchain() override { swapchain_.reset(); }
 
     const VulkanDiagnostics& Diagnostics() const { return *diagnostics_; }
+    std::uint64_t DiagnosticsErrorCount() const override { return diagnostics_ ? diagnostics_->ErrorCount() : 0; }
     VkInstance InstanceHandle() const { return instance_->Handle(); }
     VkSurfaceKHR SurfaceHandle() const { return surface_ ? surface_->Handle() : VK_NULL_HANDLE; }
     sparrow::rhi::IDevice* Device() const { return deviceRaw_; }

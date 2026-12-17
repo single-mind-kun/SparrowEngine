@@ -42,6 +42,8 @@ Phase 1 完成标准：Windows x64 Debug/Release 可复现构建，安装目录�
 
 ## 3. Phase 2：Production RHI
 
+各 change 的 OpenSpec、Superpowers 实施步骤、前置依赖与合并顺序见 [Phase 2 执行计划](phase-2-production-rhi-plan.md)。普通 change 通过增量 Debug 构建后合并，C03、C06、C10 与 C16 执行[累计验证](../testing/phase-2-verification.md)。
+
 | ID | Change | 交付能力 |
 |---|---|---|
 | P2.C01 | `p2-01-add-rhi-texture-resources` | Texture、Image View、格式与维度 |
@@ -174,6 +176,8 @@ Phase 1 完成标准：Windows x64 Debug/Release 可复现构建，安装目录�
 - `p8-add-large-scene-streaming`
 
 ## 10. Change 完成门禁
+
+Phase 2 采用[分层验证与合并流程](phase-2-production-rhi-plan.md)。以下门禁描述 Phase 1 的验证基线；Phase 2 在保留验收项的基础上按关键 change 和阶段结束时点集中执行回归。
 
 每个 change 只有满足以下条件才能归档：
 

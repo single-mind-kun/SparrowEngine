@@ -98,11 +98,13 @@ SparrowEditor
 
 ## 9. 依赖规则验证
 
+Phase 2 的配置、编译和规格核对在每个 change 执行。涉及模块结构的 change 同时执行对应公共边界检查，完整 CPU 回归按 [Phase 2 检查点](../testing/phase-2-verification.md)集中运行。
+
 每个涉及模块结构的 change 至少执行：
 
 1. CMake 配置和构建。
 2. 目标模块测试。
-3. 完整 CPU 测试。
+3. 按阶段规定的门禁执行完整 CPU 测试。
 4. 公共头文件包含检查。
 5. 后端类型泄漏搜索。
 6. OpenSpec requirement 与实现映射检查。

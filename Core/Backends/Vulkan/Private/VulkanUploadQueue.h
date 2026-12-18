@@ -26,7 +26,7 @@ private:
     struct InFlight;
 
     Result<std::size_t> Append(Copy copy, std::size_t size);
-    void Record(VkCommandBuffer command, VkBuffer staging, const Copy& copy);
+    Result<void> Record(VulkanCommandList& command, VkBuffer staging, const Copy& copy);
 
     VulkanDevice* device_;
     std::unique_ptr<VulkanCommandPool> pool_;

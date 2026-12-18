@@ -75,13 +75,34 @@ sparrow::rhi::PresentStatus MapPresent(VkResult result) {
 
 }  // namespace
 
+std::shared_ptr<const VulkanSwapchainImage> VulkanSwapchainImages::Find(VkImage image) const {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    const auto entry = images_.find(image);
+    return entry == images_.end() ? nullptr : entry->second.lock();
+}
+
+void VulkanSwapchainImages::Register(const std::shared_ptr<VulkanSwapchainImage>& image) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    images_.insert_or_assign(image->handle, image);
+}
+
+void VulkanSwapchainImages::Retire(const VulkanSwapchainImage& image) {
+    const std::lock_guard<std::mutex> lock(mutex_);
+    image.state.alive.store(false);
+    const auto entry = images_.find(image.handle);
+    if (entry != images_.end() && entry->second.lock().get() == &image) {
+        images_.erase(entry);
+    }
+}
+
 sparrow::Result<std::unique_ptr<VulkanSwapchain>> VulkanSwapchain::Create(
     IVulkanSwapchainApi& api,
     VkDevice device,
     VkSurfaceKHR surface,
     std::uint32_t graphicsFamily,
     std::uint32_t presentFamily,
-    const sparrow::rhi::SwapchainDesc& desc) {
+    const sparrow::rhi::SwapchainDesc& desc,
+    std::shared_ptr<VulkanSwapchainImages> imageRegistry) {
     const SharingConfig sharing = SelectSharing(graphicsFamily, presentFamily);
 
     VkSwapchainCreateInfoKHR info{};
@@ -110,6 +131,7 @@ sparrow::Result<std::unique_ptr<VulkanSwapchain>> VulkanSwapchain::Create(
     }
 
     auto owner = std::unique_ptr<VulkanSwapchain>(new VulkanSwapchain(api, device, swapchain, desc));
+    owner->imageRegistry_ = imageRegistry ? std::move(imageRegistry) : std::make_shared<VulkanSwapchainImages>();
 
     std::uint32_t imageCount = 0;
     api.GetSwapchainImagesKHR(device, swapchain, &imageCount, nullptr);
@@ -135,6 +157,9 @@ sparrow::Result<std::unique_ptr<VulkanSwapchain>> VulkanSwapchain::Create(
                 .WithContext("vkCreateImageView");
         }
         owner->views_.push_back(view);
+        auto tracked = std::make_shared<VulkanSwapchainImage>(images[i], owner->imageRegistry_.get());
+        owner->trackedImages_.push_back(tracked);
+        owner->imageRegistry_->Register(tracked);
     }
 
     return owner;
@@ -144,6 +169,9 @@ VulkanSwapchain::VulkanSwapchain(IVulkanSwapchainApi& api, VkDevice device, VkSw
     : api_(api), device_(device), swapchain_(swapchain), desc_(desc) {}
 
 VulkanSwapchain::~VulkanSwapchain() {
+    for (const auto& image : trackedImages_) {
+        imageRegistry_->Retire(*image);
+    }
     for (const auto view : views_) {
         api_.DestroyImageView(device_, view);
     }
@@ -174,6 +202,10 @@ void* VulkanSwapchain::ColorView(std::uint32_t index) const {
 
 void* VulkanSwapchain::ColorImage(std::uint32_t index) const {
     return static_cast<void*>(Image(index));
+}
+
+std::shared_ptr<const rhi::ISwapchainImage> VulkanSwapchain::ImageResource(std::uint32_t index) const {
+    return index < trackedImages_.size() ? trackedImages_[index] : nullptr;
 }
 
 sparrow::rhi::AcquireResult VulkanSwapchain::Acquire(IVulkanSwapchainApi& api, VkSemaphore semaphore) {

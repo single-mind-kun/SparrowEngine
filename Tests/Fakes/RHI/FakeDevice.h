@@ -20,6 +20,7 @@ struct FakeUploadControl {
     bool signal = false;
     int submitCalls = 0;
     int retiredBatches = 0;
+    std::shared_ptr<std::mutex> submitMutex = std::make_shared<std::mutex>();
 };
 
 // CPU-only Fake 设备：可选关联 FakeBackend 以记录生命周期事件。
@@ -79,7 +80,7 @@ public:
     Result<std::unique_ptr<rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const rhi::GraphicsPipelineDesc& desc) override;
 
     std::unique_ptr<FakeQueue> CreateQueue() {
-        return std::make_unique<FakeQueue>(ownerId_);
+        return std::make_unique<FakeQueue>(ownerId_, uploads_->submitMutex);
     }
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> CreateGraphicsQueue() override {
@@ -88,6 +89,7 @@ public:
 
     std::uint64_t OwnerId() const { return ownerId_; }
     FakeUploadControl& UploadControl() { return *uploads_; }
+    rhi::ResourceState TextureState(const rhi::ITexture& texture, std::uint32_t mip, std::uint32_t layer) const;
 
 private:
     static std::uint64_t NextOwnerId() {

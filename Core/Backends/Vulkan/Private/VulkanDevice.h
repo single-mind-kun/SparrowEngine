@@ -26,6 +26,7 @@
 namespace sparrow::vulkan {
 
 class VulkanUploadQueue;
+class VulkanSwapchainImages;
 
 // Logical Device owner：持有 VkDevice，创建 Queue/Command/Buffer 等对象。
 class VulkanDevice : public sparrow::rhi::IDevice {
@@ -68,6 +69,7 @@ public:
     sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
 
     VkDevice Handle() const { return device_; }
+    const std::shared_ptr<VulkanSwapchainImages>& SwapchainImages() const { return swapchainImages_; }
 
 private:
     friend class VulkanUploadQueue;
@@ -83,6 +85,7 @@ private:
     VkQueue presentQueue_ = VK_NULL_HANDLE;
     std::shared_ptr<std::atomic<bool>> alive_;
     std::shared_ptr<std::mutex> queueMutex_ = std::make_shared<std::mutex>();
+    std::shared_ptr<VulkanSwapchainImages> swapchainImages_;
     std::unique_ptr<VulkanCommandPool> commandPool_;
     std::unordered_set<VulkanUploadQueue*> uploadQueues_;
     std::uint32_t graphicsFamily_ = 0;

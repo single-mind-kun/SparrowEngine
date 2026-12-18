@@ -21,7 +21,7 @@ namespace sparrow::vulkan {
 class VulkanQueue : public sparrow::rhi::IQueue {
 public:
     VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, std::shared_ptr<std::mutex> mutex,
-        IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue);
+        IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue, const VulkanSwapchainImages* owner);
 
     sparrow::Result<void> WaitIdle() override;
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override;
@@ -35,6 +35,7 @@ private:
     IVulkanDeviceApi& api_;
     IVulkanCommandApi& commandApi_;
     VkQueue queue_ = VK_NULL_HANDLE;
+    const VulkanSwapchainImages* owner_;
 };
 
 }  // namespace sparrow::vulkan

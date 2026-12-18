@@ -15,15 +15,14 @@ struct FakeTextureUpload {
     std::vector<std::byte> bytes;
 };
 
-class FakeTexture final : public rhi::ITexture {
+class FakeTexture final : public rhi::ITexture, public FakeTextureState {
 public:
     FakeTexture(std::uint64_t owner, const rhi::TextureDesc& desc)
-        : owner(owner), storage(std::make_shared<const rhi::TextureDesc>(desc)),
+        : FakeTextureState(owner, desc), storage(std::make_shared<const rhi::TextureDesc>(desc)),
           uploads(std::make_shared<std::list<FakeTextureUpload>>()) {}
 
     const rhi::TextureDesc& Description() const override { return *storage; }
 
-    const std::uint64_t owner;
     const std::shared_ptr<const rhi::TextureDesc> storage;
     const std::shared_ptr<std::list<FakeTextureUpload>> uploads;
 };
@@ -44,14 +43,15 @@ public:
         if (auto valid = rhi::ValidateBufferUpload(target, offset, data, size); !valid) {
             return valid.ErrorValue();
         }
-        pending_.emplace_back(BufferCopy{buffer->RetainUploadTarget(), static_cast<std::size_t>(offset), {data, data + size}});
+        pending_.emplace_back(BufferCopy{buffer->RetainUploadTarget(), buffer->RetainState(),
+            static_cast<std::size_t>(offset), {data, data + size}});
         return {};
     }
 
     Result<void> EnqueueTexture(const rhi::ITexture& target, const rhi::TextureUploadRegion& region,
         const std::byte* data, std::size_t size) override {
         const auto* texture = dynamic_cast<const FakeTexture*>(&target);
-        if (!control_->alive || texture == nullptr || texture->owner != owner_) {
+        if (!control_->alive || texture == nullptr || texture->OwnerId() != owner_) {
             return Error{ErrorCode::InvalidHandle, "foreign or closed texture upload target"};
         }
         auto valid = rhi::ValidateTextureUpload(target.Description(), region, data, size);
@@ -71,7 +71,7 @@ public:
             std::memcpy(upload.bytes.data() + row * rowBytes, data + row * region.rowPitch, rowBytes);
         }
         upload.region.rowPitch = rowBytes;
-        TextureCopy copy{texture->uploads, {}};
+        TextureCopy copy{texture->uploads, texture->TrackingState(region.mipLevel, region.arrayLayer), {}};
         copy.upload.push_back(std::move(upload));
         pending_.emplace_back(std::move(copy));
         return {};
@@ -81,10 +81,31 @@ public:
         if (!control_->alive || pending_.empty() || !active_.empty()) {
             return Error{ErrorCode::InvalidState, "upload queue requires pending requests and an idle batch"};
         }
+        const std::lock_guard<std::mutex> lock(*control_->submitMutex);
+        rhi::detail::ResourceStateChanges states;
+        using rhi::ResourceState;
+        for (const auto& request : pending_) {
+            rhi::detail::ResourceStateChanges change;
+            Result<void> added;
+            if (const auto* buffer = std::get_if<BufferCopy>(&request)) {
+                added = change.Add(buffer->state, states.Current(*buffer->state), ResourceState::CopyDst);
+            } else {
+                const auto& texture = std::get<TextureCopy>(request);
+                added = change.Add(texture.state, ResourceState::Undefined,
+                    rhi::detail::UploadFinalState(texture.upload.front().region.finalUsage));
+            }
+            if (!added) {
+                return added.ErrorValue();
+            }
+            if (auto merged = states.Append(change, true); !merged) {
+                return merged.ErrorValue();
+            }
+        }
         ++control_->submitCalls;
         if (control_->failSubmit) {
             return Error{ErrorCode::BackendFailure, "injected upload submission failure"};
         }
+        states.Commit();
         active_.swap(pending_);
         return Ticket(++submitted_);
     }
@@ -106,12 +127,14 @@ public:
 private:
     struct BufferCopy {
         std::shared_ptr<std::vector<std::byte>> target;
+        std::shared_ptr<rhi::detail::ResourceStateSlot> state;
         std::size_t offset;
         std::vector<std::byte> bytes;
     };
 
     struct TextureCopy {
         std::shared_ptr<std::list<FakeTextureUpload>> target;
+        std::shared_ptr<rhi::detail::ResourceStateSlot> state;
         std::list<FakeTextureUpload> upload;
     };
 
@@ -211,6 +234,10 @@ Result<std::unique_ptr<rhi::IUploadQueue>> FakeDevice::CreateUploadQueue() {
     return std::unique_ptr<rhi::IUploadQueue>(std::make_unique<FakeUploadQueue>(ownerId_, uploads_));
 }
 
+rhi::ResourceState FakeDevice::TextureState(const rhi::ITexture& texture, std::uint32_t mip, std::uint32_t layer) const {
+    return dynamic_cast<const FakeTextureState&>(texture).TrackingState(mip, layer)->committed.load();
+}
+
 Result<std::unique_ptr<rhi::ITexture>> FakeDevice::CreateTexture(const rhi::TextureDesc& desc) {
     if (auto validation = rhi::ValidateTextureDesc(desc); !validation) {
         return validation.ErrorValue();
@@ -221,7 +248,7 @@ Result<std::unique_ptr<rhi::ITexture>> FakeDevice::CreateTexture(const rhi::Text
 Result<std::unique_ptr<rhi::ITextureView>> FakeDevice::CreateTextureView(
     const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) {
     const auto* owned = dynamic_cast<const FakeTexture*>(&texture);
-    if (owned == nullptr || owned->owner != ownerId_) {
+    if (owned == nullptr || owned->OwnerId() != ownerId_) {
         return Error{ErrorCode::InvalidHandle, "texture is from another device"}.WithContext("CreateTextureView");
     }
     if (auto validation = rhi::ValidateTextureViewDesc(owned->Description(), desc); !validation) {

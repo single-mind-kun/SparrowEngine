@@ -96,7 +96,7 @@ IVulkanTextureApi& DefaultVulkanTextureApi() {
 
 struct VulkanTextureStorage {
     VulkanTextureStorage(std::shared_ptr<VulkanTextureContext> owner, const rhi::TextureDesc& desc)
-        : owner(std::move(owner)), desc(desc) {}
+        : owner(std::move(owner)), desc(desc), states(static_cast<std::size_t>(desc.mipLevels) * desc.arrayLayers) {}
 
     ~VulkanTextureStorage() {
         std::lock_guard<std::mutex> lock(owner->mutex_);
@@ -106,6 +106,9 @@ struct VulkanTextureStorage {
 
     void DestroyNative() {
         if (native.resource != VK_NULL_HANDLE) {
+            for (auto& state : states) {
+                state.alive.store(false);
+            }
             owner->allocator_.DestroyImage(std::exchange(native, {}));
         }
     }
@@ -113,6 +116,7 @@ struct VulkanTextureStorage {
     std::shared_ptr<VulkanTextureContext> owner;
     rhi::TextureDesc desc;
     VulkanResourceAllocation<VkImage> native;
+    std::vector<rhi::detail::ResourceStateSlot> states;
 };
 
 VulkanTexture::VulkanTexture(std::shared_ptr<VulkanTextureStorage> storage) : storage_(std::move(storage)) {}
@@ -121,6 +125,14 @@ const rhi::TextureDesc& VulkanTexture::Description() const { return storage_->de
 VkImage VulkanTexture::Handle() const { return storage_->native.resource; }
 bool VulkanTexture::BelongsTo(const VulkanTextureContext* owner) const {
     return Handle() != VK_NULL_HANDLE && storage_->owner.get() == owner;
+}
+
+std::shared_ptr<rhi::detail::ResourceStateSlot> VulkanTexture::TrackingState(std::uint32_t mip, std::uint32_t layer) const {
+    return {storage_, &storage_->states[static_cast<std::size_t>(layer) * storage_->desc.mipLevels + mip]};
+}
+
+std::unique_ptr<VulkanTexture> VulkanTexture::RetainResource() const {
+    return std::unique_ptr<VulkanTexture>(new VulkanTexture(storage_));
 }
 
 struct VulkanTextureViewStorage {

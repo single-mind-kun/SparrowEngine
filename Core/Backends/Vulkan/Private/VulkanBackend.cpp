@@ -71,6 +71,7 @@ std::vector<sparrow::rhi::AdapterInfo> VulkanBackend::EnumerateAdapters() {
         adapter.backend = sparrow::rhi::GraphicsBackend::Vulkan;
         adapter.deviceType = info.type;
         adapter.capabilities.dynamicRendering = info.dynamicRendering;
+        adapter.capabilities.synchronization2 = info.synchronization2;
         adapter.capabilities.swapchain = true;
         adapters.push_back(adapter);
     }
@@ -109,7 +110,8 @@ sparrow::Result<sparrow::rhi::ISwapchain*> VulkanBackend::CreateSwapchain(const 
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "device or surface not ready"}.WithContext("VulkanBackend::CreateSwapchain");
     }
     swapchain_.reset();
-    auto swapchain = VulkanSwapchain::Create(*swapchainApi_, deviceRaw_->Handle(), SurfaceHandle(), queuePlan_.graphicsFamily, queuePlan_.presentFamily, desc);
+    auto swapchain = VulkanSwapchain::Create(*swapchainApi_, deviceRaw_->Handle(), SurfaceHandle(),
+        queuePlan_.graphicsFamily, queuePlan_.presentFamily, desc, deviceRaw_->SwapchainImages());
     if (!swapchain) {
         return swapchain.ErrorValue();
     }

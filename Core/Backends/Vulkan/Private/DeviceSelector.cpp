@@ -53,6 +53,10 @@ DeviceEvaluation Evaluate(const PhysicalDeviceInfo& info) {
         evaluation.reasons.push_back("missing dynamic rendering");
         evaluation.suitable = false;
     }
+    if (!info.synchronization2) {
+        evaluation.reasons.push_back("missing synchronization2");
+        evaluation.suitable = false;
+    }
     if (!HasGraphicsQueue(info)) {
         evaluation.reasons.push_back("no graphics queue family");
         evaluation.suitable = false;

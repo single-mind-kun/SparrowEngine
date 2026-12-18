@@ -585,6 +585,18 @@ sparrow_enable_warnings(sparrow_phase2_resource_upload)
 add_test(NAME rhi.resource-upload-queue COMMAND sparrow_phase2_resource_upload)
 set_tests_properties(rhi.resource-upload-queue PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_resource_barriers
+    RHI/ResourceBarriersTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_resource_barriers PRIVATE cxx_std_17)
+target_include_directories(sparrow_phase2_resource_barriers PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_phase2_resource_barriers PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_phase2_resource_barriers)
+add_test(NAME rhi.resource-barriers COMMAND sparrow_phase2_resource_barriers)
+set_tests_properties(rhi.resource-barriers PROPERTIES LABELS "unit;contract")
+
 add_executable(sparrow_phase2_binding_layouts
     RHI/BindingLayoutsTests.cpp
     Fakes/RHI/FakeDevice.cpp

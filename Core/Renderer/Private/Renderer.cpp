@@ -99,8 +99,12 @@ sparrow::Result<FrameStatus> Renderer::RenderFrame() {
     auto token = std::move(begin.Value().token).value();
     const std::uint32_t imageIndex = token.ImageIndex();
     return EndFrame(std::move(token), [this, imageIndex](sparrow::rhi::ICommandList& commandList, std::uint32_t) -> sparrow::Result<void> {
-        void* image = swapchain_->ColorImage(imageIndex);
-        auto toRender = commandList.TransitionColorAttachment(image, true);
+        using sparrow::rhi::ResourceState;
+        auto image = swapchain_->ImageResource(imageIndex);
+        if (!image) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "acquired swapchain image is unavailable"};
+        }
+        auto toRender = commandList.Barrier({{}, {}, {{image, image->CurrentState(), ResourceState::ColorAttachment}}});
         if (!toRender) {
             return sparrow::Result<void>(toRender.ErrorValue());
         }
@@ -111,7 +115,7 @@ sparrow::Result<FrameStatus> Renderer::RenderFrame() {
         if (!record) {
             return sparrow::Result<void>(record.ErrorValue());
         }
-        return commandList.TransitionColorAttachment(image, false);
+        return commandList.Barrier({{}, {}, {{std::move(image), ResourceState::ColorAttachment, ResourceState::Present}}});
     });
 }
 

@@ -9,10 +9,13 @@
 #include <Sparrow/RHI/ShaderModule.h>
 #include <Sparrow/RHI/Synchronization.h>
 
+#include "../../../Core/RHI/Private/ResourceStateTracking.h"
+
 #include <cstdint>
 #include <algorithm>
 #include <cstring>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <utility>
@@ -48,6 +51,24 @@ public:
 struct FakeCommandCompletion {
     rhi::CommandListState state = rhi::CommandListState::Initial;
     std::vector<std::shared_ptr<const FakeBindingSetStorage>> retainedSets;
+    rhi::detail::ResourceStateChanges resourceStates;
+};
+
+class FakeTextureState : public FakeRhiObject {
+public:
+    FakeTextureState(std::uint64_t owner, const rhi::TextureDesc& desc)
+        : FakeRhiObject(owner), mipLevels_(desc.mipLevels),
+          states_(std::make_shared<std::vector<rhi::detail::ResourceStateSlot>>(
+              static_cast<std::size_t>(desc.mipLevels) * desc.arrayLayers)) {}
+    virtual ~FakeTextureState() = default;
+
+    std::shared_ptr<rhi::detail::ResourceStateSlot> TrackingState(std::uint32_t mip, std::uint32_t layer) const {
+        return {states_, &(*states_)[static_cast<std::size_t>(layer) * mipLevels_ + mip]};
+    }
+
+private:
+    std::uint32_t mipLevels_;
+    std::shared_ptr<std::vector<rhi::detail::ResourceStateSlot>> states_;
 };
 
 class FakeCommandList : public FakeRhiObject, public sparrow::rhi::ICommandList {
@@ -63,6 +84,7 @@ public:
         setLayouts_.clear();
         setsBound_.clear();
         completion_->retainedSets.clear();
+        completion_->resourceStates.Clear();
         return {};
     }
 
@@ -83,6 +105,8 @@ public:
     }
 
     sparrow::rhi::CommandListState State() const override { return completion_->state; }
+    const rhi::detail::ResourceStateChanges& StateChanges() const { return completion_->resourceStates; }
+    Result<void> Barrier(const rhi::ResourceBarrierBatch& batch) override;
 
     sparrow::Result<void> BeginRendering(const sparrow::rhi::RenderingTarget&) override {
         if (State() != sparrow::rhi::CommandListState::Recording || insideRendering_) {
@@ -196,13 +220,7 @@ public:
         return {};
     }
 
-    sparrow::Result<void> TransitionColorAttachment(void*, bool) override {
-        if (State() != sparrow::rhi::CommandListState::Recording) {
-            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("FakeCommandList::TransitionColorAttachment");
-        }
-        events_.push_back("TransitionColorAttachment");
-        return {};
-    }
+    Result<void> TransitionColorAttachment(void* image, bool toRender) override;
 
     const std::vector<std::string>& Events() const { return events_; }
 
@@ -268,8 +286,47 @@ public:
     explicit FakeSemaphore(std::uint64_t owner) : FakeRhiObject(owner) {}
 };
 
+class FakeSwapchainImage final : public rhi::ISwapchainImage, public FakeRhiObject {
+public:
+    explicit FakeSwapchainImage(std::uint64_t owner) : FakeRhiObject(owner) {}
+    rhi::ResourceState CurrentState() const override { return state.committed.load(); }
+    mutable rhi::detail::ResourceStateSlot state;
+
+    static void Register(const std::shared_ptr<FakeSwapchainImage>& image) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        legacy_.emplace(image.get(), image);
+    }
+
+    static std::shared_ptr<FakeSwapchainImage> Resolve(void* handle) {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        const auto found = legacy_.find(handle);
+        return found == legacy_.end() ? nullptr : found->second.lock();
+    }
+
+    void Retire() {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        state.alive.store(false);
+        legacy_.erase(this);
+    }
+
+private:
+    static inline std::mutex mutex_;
+    static inline std::unordered_map<void*, std::weak_ptr<FakeSwapchainImage>> legacy_;
+};
+
 class FakeSwapchain : public sparrow::rhi::ISwapchain {
 public:
+    explicit FakeSwapchain(std::uint64_t owner = 0)
+        : images_{std::make_shared<FakeSwapchainImage>(owner), std::make_shared<FakeSwapchainImage>(owner)} {
+        for (const auto& image : images_) {
+            FakeSwapchainImage::Register(image);
+        }
+    }
+    ~FakeSwapchain() override {
+        for (const auto& image : images_) {
+            image->Retire();
+        }
+    }
     sparrow::rhi::AcquireResult Acquire(const sparrow::rhi::ISemaphore*) override {
         sparrow::rhi::AcquireResult result;
         result.status = acquireStatus;
@@ -280,16 +337,21 @@ public:
     }
     std::uint32_t ImageCount() const override { return 2; }
     void* ColorView(std::uint32_t) const override { return colorView; }
-    void* ColorImage(std::uint32_t) const override { return colorImage; }
+    void* ColorImage(std::uint32_t index) const override { return index < images_.size() ? images_[index].get() : nullptr; }
+    std::shared_ptr<const rhi::ISwapchainImage> ImageResource(std::uint32_t index) const override {
+        return index < images_.size() ? images_[index] : nullptr;
+    }
     sparrow::rhi::Extent2D Extent() const override { return extent; }
     const sparrow::rhi::SwapchainDesc& Description() const override { return description; }
 
     sparrow::rhi::AcquireStatus acquireStatus = sparrow::rhi::AcquireStatus::Success;
     std::uint32_t acquireIndex = 0;
     void* colorView = reinterpret_cast<void*>(0x1);
-    void* colorImage = reinterpret_cast<void*>(0x2);
     sparrow::rhi::Extent2D extent{800, 600};
     sparrow::rhi::SwapchainDesc description{sparrow::rhi::ColorFormat::Bgra8Srgb, sparrow::rhi::PresentMode::Fifo, {800, 600}, 2};
+
+private:
+    std::vector<std::shared_ptr<FakeSwapchainImage>> images_;
 };
 
 class FakeShaderModule : public FakeRhiObject, public sparrow::rhi::IShaderModule {
@@ -346,18 +408,81 @@ public:
     const std::vector<std::byte>& Bytes() const { return *bytes_; }
     std::shared_ptr<const std::vector<std::byte>> RetainStorage() const { return bytes_; }
     std::shared_ptr<std::vector<std::byte>> RetainUploadTarget() const { return bytes_; }
+    rhi::detail::ResourceStateSlot& TrackingState() const { return *state_; }
+    std::shared_ptr<rhi::detail::ResourceStateSlot> RetainState() const { return state_; }
     bool IsValid() const { return valid_; }
-    void Invalidate() { valid_ = false; }
+    void Invalidate() { valid_ = false; state_->alive.store(false); }
 
 private:
     sparrow::rhi::BufferDesc desc_;
     std::shared_ptr<std::vector<std::byte>> bytes_;
+    std::shared_ptr<rhi::detail::ResourceStateSlot> state_ = std::make_shared<rhi::detail::ResourceStateSlot>();
     bool valid_ = true;
 };
 
+inline Result<void> FakeCommandList::Barrier(const rhi::ResourceBarrierBatch& batch) {
+    if (State() != rhi::CommandListState::Recording || insideRendering_) {
+        return Error{ErrorCode::InvalidState, "resource barriers require recording outside rendering"};
+    }
+    rhi::detail::ResourceStateChanges next;
+    for (const auto& barrier : batch.buffers) {
+        const auto* buffer = dynamic_cast<const FakeBuffer*>(barrier.buffer);
+        if (buffer == nullptr || buffer->OwnerId() != OwnerId() || !buffer->IsValid()) {
+            return Error{ErrorCode::InvalidHandle, "foreign or closed buffer in resource barrier"};
+        }
+        if (auto valid = rhi::detail::ValidateBarrier(barrier); !valid) {
+            return valid.ErrorValue();
+        }
+        if (auto added = next.Add(buffer->RetainState(), barrier.before, barrier.after); !added) {
+            return added.ErrorValue();
+        }
+    }
+    for (const auto& barrier : batch.textures) {
+        const auto* texture = dynamic_cast<const FakeTextureState*>(barrier.texture);
+        if (texture == nullptr || texture->OwnerId() != OwnerId()) {
+            return Error{ErrorCode::InvalidHandle, "foreign texture in resource barrier"};
+        }
+        if (auto valid = rhi::detail::ValidateBarrier(barrier); !valid) {
+            return valid.ErrorValue();
+        }
+        const auto& range = barrier.range;
+        for (std::uint32_t layer = range.firstLayer; layer < range.firstLayer + range.layerCount; ++layer) {
+            for (std::uint32_t mip = range.firstMip; mip < range.firstMip + range.mipCount; ++mip) {
+                if (auto added = next.Add(texture->TrackingState(mip, layer), barrier.before, barrier.after); !added) {
+                    return added.ErrorValue();
+                }
+            }
+        }
+    }
+    for (const auto& barrier : batch.swapchainImages) {
+        const auto image = std::dynamic_pointer_cast<const FakeSwapchainImage>(barrier.image);
+        if (!image || (image->OwnerId() != 0 && image->OwnerId() != OwnerId())) {
+            return Error{ErrorCode::InvalidHandle, "foreign swapchain image in resource barrier"};
+        }
+        if (auto valid = rhi::detail::ValidateBarrier(barrier); !valid) {
+            return valid.ErrorValue();
+        }
+        if (auto added = next.Add({image, &image->state}, barrier.before, barrier.after); !added) {
+            return added.ErrorValue();
+        }
+    }
+    return completion_->resourceStates.Append(next, false);
+}
+
+inline Result<void> FakeCommandList::TransitionColorAttachment(void* image, bool toRender) {
+    auto resource = FakeSwapchainImage::Resolve(image);
+    if (!resource) {
+        return Error{ErrorCode::InvalidHandle, "unrecognized swapchain image"};
+    }
+    const auto before = toRender ? StateChanges().Current(resource->state) : rhi::ResourceState::ColorAttachment;
+    const auto after = toRender ? rhi::ResourceState::ColorAttachment : rhi::ResourceState::Present;
+    return Barrier({{}, {}, {{std::move(resource), before, after}}});
+}
+
 class FakeQueue : public FakeRhiObject, public sparrow::rhi::IQueue {
 public:
-    explicit FakeQueue(std::uint64_t owner) : FakeRhiObject(owner) {}
+    explicit FakeQueue(std::uint64_t owner, std::shared_ptr<std::mutex> submitMutex = std::make_shared<std::mutex>())
+        : FakeRhiObject(owner), submitMutex_(std::move(submitMutex)) {}
 
     sparrow::Result<void> WaitIdle() override { return {}; }
 
@@ -366,6 +491,7 @@ public:
     }
 
     sparrow::rhi::PresentStatus presentStatus = sparrow::rhi::PresentStatus::Success;
+    Result<void> submitResult;
 
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override {
         auto validation = sparrow::rhi::ValidateQueueSubmit(desc);
@@ -376,6 +502,19 @@ public:
         if (!SameOwner(desc)) {
             return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "submit references foreign objects"}.WithContext("FakeQueue::Submit");
         }
+
+        const std::lock_guard<std::mutex> lock(*submitMutex_);
+        rhi::detail::ResourceStateChanges changed;
+        for (const auto* command : desc.commandLists) {
+            const auto* list = static_cast<const FakeCommandList*>(command);
+            if (auto merged = changed.Append(list->StateChanges(), true); !merged) {
+                return merged.ErrorValue();
+            }
+        }
+        if (!submitResult) {
+            return submitResult.ErrorValue();
+        }
+        changed.Commit();
 
         for (const auto* command : desc.commandLists) {
             auto* fakeCommand = const_cast<FakeCommandList*>(static_cast<const FakeCommandList*>(command));
@@ -391,6 +530,7 @@ public:
     }
 
 private:
+    std::shared_ptr<std::mutex> submitMutex_;
     bool SameOwner(const sparrow::rhi::QueueSubmitDesc& desc) const {
         for (const auto* command : desc.commandLists) {
             const auto* object = dynamic_cast<const FakeRhiObject*>(command);

@@ -22,6 +22,7 @@ sparrow::vulkan::PhysicalDeviceInfo CapableGpu() {
     info.apiVersion = VK_API_VERSION_1_3;
     info.extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     info.dynamicRendering = true;
+    info.synchronization2 = true;
     info.queueFamilies = {{0, true, true}};
     info.surfaceSupport = true;
     return info;
@@ -53,6 +54,7 @@ SP_TEST(device_enables_swapchain_and_dynamic_rendering) {
     auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan());
     SP_CHECK(d && api.enabledExtensions == std::vector<std::string>{VK_KHR_SWAPCHAIN_EXTENSION_NAME});
     SP_CHECK(api.dynamicRenderingEnabled);
+    SP_CHECK(api.synchronization2Enabled);
 }
 
 SP_TEST(device_failure_keeps_vk_result_context) {

@@ -8,8 +8,8 @@
 namespace sparrow::vulkan {
 
 VulkanQueue::VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, std::shared_ptr<std::mutex> mutex,
-    IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue)
-    : alive_(std::move(alive)), mutex_(std::move(mutex)), api_(api), commandApi_(commandApi), queue_(queue) {}
+    IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue, const VulkanSwapchainImages* owner)
+    : alive_(std::move(alive)), mutex_(std::move(mutex)), api_(api), commandApi_(commandApi), queue_(queue), owner_(owner) {}
 
 sparrow::Result<void> VulkanQueue::WaitIdle() {
     const std::lock_guard<std::mutex> lock(*mutex_);
@@ -42,8 +42,16 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
 
     std::vector<VkCommandBuffer> commandBuffers;
     commandBuffers.reserve(desc.commandLists.size());
+    rhi::detail::ResourceStateChanges states;
     for (const auto* command : desc.commandLists) {
-        commandBuffers.push_back(static_cast<const VulkanCommandList*>(command)->Handle());
+        const auto* native = dynamic_cast<const VulkanCommandList*>(command);
+        if (native == nullptr || native->Owner() != owner_) {
+            return Error{ErrorCode::InvalidHandle, "command list is from another device"}.WithContext("VulkanQueue::Submit");
+        }
+        if (auto merged = states.Append(native->StateChanges(), true); !merged) {
+            return merged.ErrorValue();
+        }
+        commandBuffers.push_back(native->Handle());
     }
 
     std::vector<VkSemaphore> signalSemaphores;
@@ -76,6 +84,7 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkQueueSubmit failed: " + std::to_string(result)}
             .WithContext("vkQueueSubmit");
     }
+    states.Commit();
 
     for (const auto* command : desc.commandLists) {
         auto* vulkanCommand = const_cast<VulkanCommandList*>(static_cast<const VulkanCommandList*>(command));

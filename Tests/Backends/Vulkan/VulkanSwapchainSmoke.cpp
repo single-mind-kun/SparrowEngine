@@ -147,7 +147,7 @@ int main() {
 
     sparrow::vulkan::RealVulkanSwapchainApi swapchainApi;
     auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(
-        swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc);
+        swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc, device.Value()->SwapchainImages());
     if (!swapchain) {
         return 2;
     }

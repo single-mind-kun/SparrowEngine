@@ -1,5 +1,6 @@
 #include "VulkanDevice.h"
 #include "VulkanResourceView.h"
+#include "VulkanSwapchain.h"
 #include "VulkanUploadQueue.h"
 
 #include <string>
@@ -34,6 +35,10 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     VkPhysicalDeviceDynamicRenderingFeatures dynamicRendering{};
     dynamicRendering.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES;
     dynamicRendering.dynamicRendering = VK_TRUE;
+    VkPhysicalDeviceSynchronization2Features synchronization{};
+    synchronization.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES;
+    synchronization.synchronization2 = VK_TRUE;
+    dynamicRendering.pNext = &synchronization;
 
     const char* enabledExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
@@ -102,7 +107,8 @@ VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi,
       device_(device),
       graphicsQueue_(graphicsQueue),
       presentQueue_(presentQueue),
-      alive_(std::make_shared<std::atomic<bool>>(true)) {}
+      alive_(std::make_shared<std::atomic<bool>>(true)),
+      swapchainImages_(std::make_shared<VulkanSwapchainImages>()) {}
 
 VulkanDevice::~VulkanDevice() {
     if (device_ != VK_NULL_HANDLE) {
@@ -138,7 +144,7 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanGraphicsQueue() {
-    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, graphicsQueue_);
+    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, graphicsQueue_, swapchainImages_.get());
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> VulkanDevice::CreateGraphicsQueue() {
@@ -146,7 +152,7 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> VulkanDevice::CreateGraph
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanPresentQueue() {
-    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, presentQueue_);
+    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, presentQueue_, swapchainImages_.get());
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::CreateCommandList() {
@@ -170,7 +176,8 @@ Result<std::unique_ptr<VulkanCommandList>> VulkanDevice::AllocateCommandList(Vul
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkAllocateCommandBuffers failed"}.WithContext("vkAllocateCommandBuffers");
     }
     return std::make_unique<VulkanCommandList>(
-        commandApi_, api_, device_, pool, buffer, textures_.get(), maxColorAttachments_, descriptors_.get());
+        commandApi_, api_, device_, pool, buffer, textures_.get(), maxColorAttachments_, descriptors_.get(),
+        buffers_.get(), swapchainImages_.get());
 }
 
 Result<std::unique_ptr<rhi::IUploadQueue>> VulkanDevice::CreateUploadQueue() {

@@ -20,6 +20,7 @@ enum class DeviceType {
 struct DeviceCapabilities {
     bool dynamicRendering = false;
     bool swapchain = false;
+    bool synchronization2 = false;
 };
 
 struct AdapterInfo {

@@ -17,12 +17,14 @@ struct VulkanBufferAllocation {
 
     void DestroyNative() {
         if (native.resource != VK_NULL_HANDLE) {
+            state.alive.store(false);
             owner->allocator_.DestroyBuffer(std::exchange(native, {}));
         }
     }
 
     std::shared_ptr<VulkanBufferContext> owner;
     VulkanResourceAllocation<VkBuffer> native;
+    rhi::detail::ResourceStateSlot state;
 };
 
 void VulkanBufferContext::Close() {
@@ -83,6 +85,14 @@ VulkanBuffer::VulkanBuffer(std::shared_ptr<VulkanBufferAllocation> allocation, r
     : allocation_(std::move(allocation)), desc_(desc) {}
 
 VkBuffer VulkanBuffer::Handle() const { return allocation_->native.resource; }
+
+std::shared_ptr<rhi::detail::ResourceStateSlot> VulkanBuffer::TrackingState() const {
+    return {allocation_, &allocation_->state};
+}
+
+std::unique_ptr<VulkanBuffer> VulkanBuffer::RetainResource() const {
+    return std::unique_ptr<VulkanBuffer>(new VulkanBuffer(allocation_, desc_));
+}
 
 bool VulkanBuffer::BelongsTo(const VulkanBufferContext* owner) const {
     return Handle() != VK_NULL_HANDLE && allocation_->owner.get() == owner;

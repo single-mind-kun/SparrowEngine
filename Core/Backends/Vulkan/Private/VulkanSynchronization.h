@@ -1,16 +1,17 @@
 #pragma once
 
 #include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/CommandList.h>
 #include <Sparrow/RHI/Synchronization.h>
 
 #include "VulkanCommandApi.h"
 
 #include <cstdint>
+#include <memory>
+#include <utility>
 #include <vector>
 
 namespace sparrow::vulkan {
-
-class VulkanCommandList;
 
 // Fence：带超时等待、状态查询与重置。
 class VulkanFence : public sparrow::rhi::IFence {
@@ -24,14 +25,14 @@ public:
     bool IsValid() const override;
 
     VkFence Handle() const { return fence_; }
-    void Associate(VulkanCommandList* command) { commands_.push_back(command); }
+    void Associate(std::weak_ptr<rhi::CommandListState> state) { commands_.push_back(std::move(state)); }
 
 private:
     IVulkanCommandApi& api_;
     VkDevice device_;
     VkFence fence_ = VK_NULL_HANDLE;
     bool signaled_ = false;
-    std::vector<VulkanCommandList*> commands_;
+    std::vector<std::weak_ptr<rhi::CommandListState>> commands_;
 };
 
 // Semaphore：仅 RAII handle。

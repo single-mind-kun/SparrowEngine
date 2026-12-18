@@ -15,7 +15,8 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     const PhysicalDeviceInfo& info,
     const QueuePlan& plan,
     IVulkanTextureApi& textureApi,
-    IVulkanSamplerApi& samplerApi) {
+    IVulkanSamplerApi& samplerApi,
+    IVulkanDescriptorApi& descriptorApi) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
     queueCreateInfos.reserve(plan.uniqueFamilies.size());
     const float priority = 1.0f;
@@ -74,6 +75,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     owner->samplers_ = std::make_shared<VulkanSamplerContext>(
         samplerApi, device, info.samplerAnisotropy, info.maxSamplerAnisotropy);
     owner->bindingLayouts_ = std::make_shared<VulkanBindingLayoutContext>(pipelineApi, device);
+    owner->descriptors_ = std::make_shared<VulkanDescriptorContext>(descriptorApi, device);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
@@ -101,6 +103,9 @@ VulkanDevice::~VulkanDevice() {
         api_.DeviceWaitIdle(device_);
         alive_->store(false);
         commandPool_.reset();
+        if (descriptors_) {
+            descriptors_->Close();
+        }
         if (textures_) {
             textures_->Close();
         }
@@ -143,7 +148,7 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::Creat
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkAllocateCommandBuffers failed"}.WithContext("vkAllocateCommandBuffers");
     }
     return std::unique_ptr<sparrow::rhi::ICommandList>(
-        new VulkanCommandList(commandApi_, device_, *commandPool_, buffer, textures_.get(), maxColorAttachments_));
+        new VulkanCommandList(commandApi_, api_, device_, *commandPool_, buffer, textures_.get(), maxColorAttachments_, descriptors_.get()));
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> VulkanDevice::CreateFence() {
@@ -199,6 +204,11 @@ Result<std::unique_ptr<rhi::IBindingLayout>> VulkanDevice::CreateBindingLayout(c
     return VulkanBindingLayout::Create(bindingLayouts_, desc);
 }
 
+Result<std::unique_ptr<rhi::IResourceBindingSet>> VulkanDevice::CreateResourceBindingSet(const rhi::ResourceBindingSetDesc& desc) {
+    return VulkanResourceBindingSet::Create(descriptors_, bindingLayouts_.get(), samplers_.get(),
+        constantViewLimits_, storageViewLimits_, desc);
+}
+
 Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
     const rhi::ITextureView& view, rhi::ResourceViewType type) {
     const auto* owned = dynamic_cast<const VulkanTextureView*>(&view);
@@ -208,7 +218,8 @@ Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
     if (auto result = rhi::ValidateTextureResourceView(view, type); !result) {
         return result.ErrorValue();
     }
-    return std::unique_ptr<rhi::IResourceView>(std::make_unique<VulkanResourceView>(type, owned->RetainStorage()));
+    return std::unique_ptr<rhi::IResourceView>(
+        std::make_unique<VulkanResourceView>(bindingLayouts_, type, owned->RetainStorage(), owned->Handle()));
 }
 
 Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
@@ -221,7 +232,8 @@ Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
     if (auto result = rhi::ValidateBufferResourceView(buffer, desc, limits); !result) {
         return result.ErrorValue();
     }
-    return std::unique_ptr<rhi::IResourceView>(std::make_unique<VulkanResourceView>(desc, owned->RetainAllocation()));
+    return std::unique_ptr<rhi::IResourceView>(std::make_unique<VulkanResourceView>(
+        bindingLayouts_, desc, owned->RetainAllocation(), owned->Handle(), owned->Size()));
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> VulkanDevice::CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) {

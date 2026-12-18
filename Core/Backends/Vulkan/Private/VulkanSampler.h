@@ -20,6 +20,7 @@ public:
 IVulkanSamplerApi& DefaultVulkanSamplerApi();
 
 class VulkanSampler;
+struct VulkanSamplerStorage;
 
 class VulkanSamplerContext {
 public:
@@ -30,30 +31,27 @@ public:
 
 private:
     friend class VulkanSampler;
+    friend struct VulkanSamplerStorage;
     IVulkanSamplerApi& api_;
     VkDevice device_;
     bool anisotropyEnabled_;
     float anisotropyLimit_;
     std::mutex mutex_;
-    std::unordered_set<VulkanSampler*> liveSamplers_;
+    std::unordered_set<VulkanSamplerStorage*> liveSamplers_;
 };
 
 class VulkanSampler final : public rhi::ISampler {
 public:
     static Result<std::unique_ptr<rhi::ISampler>> Create(const std::shared_ptr<VulkanSamplerContext>& owner,
         const rhi::SamplerDesc& desc);
-    ~VulkanSampler() override;
-
-    const rhi::SamplerDesc& Description() const override { return desc_; }
+    const rhi::SamplerDesc& Description() const override;
+    VkSampler Handle() const;
+    bool BelongsTo(const VulkanSamplerContext* owner) const;
+    std::shared_ptr<const VulkanSamplerStorage> RetainStorage() const { return storage_; }
 
 private:
-    friend class VulkanSamplerContext;
-    VulkanSampler(std::shared_ptr<VulkanSamplerContext> owner, const rhi::SamplerDesc& desc);
-    void DestroyNative();
-
-    std::shared_ptr<VulkanSamplerContext> owner_;
-    rhi::SamplerDesc desc_;
-    VkSampler sampler_ = VK_NULL_HANDLE;
+    explicit VulkanSampler(std::shared_ptr<VulkanSamplerStorage> storage);
+    std::shared_ptr<VulkanSamplerStorage> storage_;
 };
 
 }  // namespace sparrow::vulkan

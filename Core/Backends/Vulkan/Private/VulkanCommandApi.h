@@ -31,6 +31,8 @@ public:
     virtual void CmdBeginRendering(VkCommandBuffer buffer, const VkRenderingInfo* info) = 0;
     virtual void CmdEndRendering(VkCommandBuffer buffer) = 0;
     virtual void CmdBindPipeline(VkCommandBuffer buffer, VkPipelineBindPoint point, VkPipeline pipeline) = 0;
+    virtual void CmdBindDescriptorSet(VkCommandBuffer buffer, VkPipelineLayout layout, std::uint32_t index,
+        VkDescriptorSet set, std::uint32_t count, const std::uint32_t* offsets) = 0;
     virtual void CmdBindVertexBuffers(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkBuffer* buffers, const VkDeviceSize* offsets) = 0;
     virtual void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) = 0;
     virtual void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) = 0;
@@ -59,6 +61,10 @@ public:
     void CmdBeginRendering(VkCommandBuffer buffer, const VkRenderingInfo* info) override { vkCmdBeginRendering(buffer, info); }
     void CmdEndRendering(VkCommandBuffer buffer) override { vkCmdEndRendering(buffer); }
     void CmdBindPipeline(VkCommandBuffer buffer, VkPipelineBindPoint point, VkPipeline pipeline) override { vkCmdBindPipeline(buffer, point, pipeline); }
+    void CmdBindDescriptorSet(VkCommandBuffer buffer, VkPipelineLayout layout, std::uint32_t index,
+        VkDescriptorSet set, std::uint32_t count, const std::uint32_t* offsets) override {
+        vkCmdBindDescriptorSets(buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, layout, index, 1, &set, count, offsets);
+    }
     void CmdBindVertexBuffers(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkBuffer* buffers, const VkDeviceSize* offsets) override { vkCmdBindVertexBuffers(buffer, first, count, buffers, offsets); }
     void CmdDraw(VkCommandBuffer buffer, std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) override { vkCmdDraw(buffer, vertexCount, instanceCount, firstVertex, firstInstance); }
     void CmdSetViewport(VkCommandBuffer buffer, std::uint32_t first, std::uint32_t count, const VkViewport* viewports) override { vkCmdSetViewport(buffer, first, count, viewports); }

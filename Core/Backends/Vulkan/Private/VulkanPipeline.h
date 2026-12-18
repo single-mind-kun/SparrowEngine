@@ -28,6 +28,7 @@ public:
     ~VulkanPipeline() override;
 
     VkPipeline Handle() const { return pipeline_; }
+    VkPipelineLayout LayoutHandle() const { return layout_; }
     VkDevice Device() const { return device_; }
     const rhi::AttachmentFormats& Formats() const override { return formats_; }
     const rhi::BindingLayoutDesc* SetLayout(std::size_t set) const override;

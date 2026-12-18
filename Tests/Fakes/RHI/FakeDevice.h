@@ -55,6 +55,7 @@ public:
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
     Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
     Result<std::unique_ptr<rhi::IBindingLayout>> CreateBindingLayout(const rhi::BindingLayoutDesc& desc) override;
+    Result<std::unique_ptr<rhi::IResourceBindingSet>> CreateResourceBindingSet(const rhi::ResourceBindingSetDesc& desc) override;
 
     void SetSamplerAnisotropyLimit(float limit) { samplerAnisotropyLimit_ = limit; }
 

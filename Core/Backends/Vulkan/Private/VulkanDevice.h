@@ -13,6 +13,7 @@
 #include "VulkanPipeline.h"
 #include "VulkanPipelineApi.h"
 #include "VulkanQueue.h"
+#include "VulkanResourceBinding.h"
 #include "VulkanSampler.h"
 #include "VulkanShaderModule.h"
 #include "VulkanSynchronization.h"
@@ -37,7 +38,8 @@ public:
         const PhysicalDeviceInfo& info,
         const QueuePlan& plan,
         IVulkanTextureApi& textureApi = DefaultVulkanTextureApi(),
-        IVulkanSamplerApi& samplerApi = DefaultVulkanSamplerApi());
+        IVulkanSamplerApi& samplerApi = DefaultVulkanSamplerApi(),
+        IVulkanDescriptorApi& descriptorApi = DefaultVulkanDescriptorApi());
 
     ~VulkanDevice() override;
 
@@ -56,6 +58,7 @@ public:
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
     Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
     Result<std::unique_ptr<rhi::IBindingLayout>> CreateBindingLayout(const rhi::BindingLayoutDesc& desc) override;
+    Result<std::unique_ptr<rhi::IResourceBindingSet>> CreateResourceBindingSet(const rhi::ResourceBindingSetDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
 
@@ -77,6 +80,7 @@ private:
     std::shared_ptr<VulkanBufferContext> buffers_;
     std::shared_ptr<VulkanSamplerContext> samplers_;
     std::shared_ptr<VulkanBindingLayoutContext> bindingLayouts_;
+    std::shared_ptr<VulkanDescriptorContext> descriptors_;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     std::uint64_t nonCoherentAtomSize_ = 1;

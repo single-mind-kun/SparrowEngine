@@ -1,4 +1,5 @@
 #include "VulkanCommandList.h"
+#include "VulkanResourceBinding.h"
 #include "VulkanTexture.h"
 
 #include <algorithm>
@@ -50,32 +51,41 @@ VulkanCommandPool::~VulkanCommandPool() {
     }
 }
 
-VulkanCommandList::VulkanCommandList(IVulkanCommandApi& api, VkDevice device, VulkanCommandPool& pool, VkCommandBuffer buffer,
-    const VulkanTextureContext* textures, std::uint32_t maxColorAttachments)
-    : api_(api), device_(device), pool_(pool), buffer_(buffer), textures_(textures), maxColorAttachments_(maxColorAttachments) {}
+VulkanCommandList::VulkanCommandList(IVulkanCommandApi& api, IVulkanDeviceApi& deviceApi, VkDevice device,
+    VulkanCommandPool& pool, VkCommandBuffer buffer, const VulkanTextureContext* textures,
+    std::uint32_t maxColorAttachments, const VulkanDescriptorContext* descriptors)
+    : api_(api), deviceApi_(deviceApi), device_(device), pool_(pool), buffer_(buffer), textures_(textures),
+      maxColorAttachments_(maxColorAttachments), descriptors_(descriptors) {}
 
 VulkanCommandList::~VulkanCommandList() {
     if (buffer_ != VK_NULL_HANDLE) {
+        if (State() == rhi::CommandListState::Pending) {
+            deviceApi_.DeviceWaitIdle(device_);
+        }
         api_.FreeCommandBuffers(device_, pool_.Handle(), 1, &buffer_);
         buffer_ = VK_NULL_HANDLE;
     }
 }
 
 sparrow::Result<void> VulkanCommandList::Reset() {
-    if (state_ == sparrow::rhi::CommandListState::Recording || state_ == sparrow::rhi::CommandListState::Pending) {
+    if (State() == sparrow::rhi::CommandListState::Recording || State() == sparrow::rhi::CommandListState::Pending) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "cannot reset a recording or pending command list"}.WithContext("VulkanCommandList::Reset");
     }
     const VkResult result = api_.ResetCommandBuffer(buffer_, 0);
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkResetCommandBuffer failed: " + std::to_string(result)}.WithContext("vkResetCommandBuffer");
     }
-    state_ = sparrow::rhi::CommandListState::Initial;
+    *state_ = sparrow::rhi::CommandListState::Initial;
     boundFormats_.reset();
+    activeLayout_ = VK_NULL_HANDLE;
+    setLayouts_.clear();
+    setsBound_.clear();
+    retainedSets_.clear();
     return {};
 }
 
 sparrow::Result<void> VulkanCommandList::Begin() {
-    if (state_ != sparrow::rhi::CommandListState::Initial) {
+    if (State() != sparrow::rhi::CommandListState::Initial) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "command list is not in initial state"}.WithContext("VulkanCommandList::Begin");
     }
     VkCommandBufferBeginInfo info{};
@@ -84,36 +94,32 @@ sparrow::Result<void> VulkanCommandList::Begin() {
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkBeginCommandBuffer failed: " + std::to_string(result)}.WithContext("vkBeginCommandBuffer");
     }
-    state_ = sparrow::rhi::CommandListState::Recording;
+    *state_ = sparrow::rhi::CommandListState::Recording;
     return {};
 }
 
 sparrow::Result<void> VulkanCommandList::End() {
-    if (state_ != sparrow::rhi::CommandListState::Recording || insideRendering_) {
+    if (State() != sparrow::rhi::CommandListState::Recording || insideRendering_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording or still rendering"}.WithContext("VulkanCommandList::End");
     }
     const VkResult result = api_.EndCommandBuffer(buffer_);
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkEndCommandBuffer failed: " + std::to_string(result)}.WithContext("vkEndCommandBuffer");
     }
-    state_ = sparrow::rhi::CommandListState::Executable;
+    *state_ = sparrow::rhi::CommandListState::Executable;
     return {};
 }
 
 sparrow::rhi::CommandListState VulkanCommandList::State() const {
-    return state_;
+    return *state_;
 }
 
 void VulkanCommandList::MarkPending() {
-    state_ = sparrow::rhi::CommandListState::Pending;
-}
-
-void VulkanCommandList::MarkExecutable() {
-    state_ = sparrow::rhi::CommandListState::Executable;
+    *state_ = sparrow::rhi::CommandListState::Pending;
 }
 
 sparrow::Result<void> VulkanCommandList::BeginRendering(const sparrow::rhi::RenderingTarget& target) {
-    if (state_ != sparrow::rhi::CommandListState::Recording || insideRendering_) {
+    if (State() != sparrow::rhi::CommandListState::Recording || insideRendering_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording or already rendering"}.WithContext("VulkanCommandList::BeginRendering");
     }
 
@@ -139,7 +145,7 @@ sparrow::Result<void> VulkanCommandList::BeginRendering(const sparrow::rhi::Rend
 }
 
 Result<void> VulkanCommandList::BeginRendering(const rhi::RenderingDesc& desc) {
-    if (state_ != rhi::CommandListState::Recording || insideRendering_) {
+    if (State() != rhi::CommandListState::Recording || insideRendering_) {
         return Error{ErrorCode::InvalidState, "not recording or already rendering"}.WithContext("VulkanCommandList::BeginRendering");
     }
     if (desc.colors.size() > maxColorAttachments_) {
@@ -195,7 +201,7 @@ void VulkanCommandList::RecordRendering(const VkRenderingInfo& info) {
 }
 
 sparrow::Result<void> VulkanCommandList::EndRendering() {
-    if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
+    if (State() != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not rendering"}.WithContext("VulkanCommandList::EndRendering");
     }
     api_.CmdEndRendering(buffer_);
@@ -205,7 +211,7 @@ sparrow::Result<void> VulkanCommandList::EndRendering() {
 }
 
 sparrow::Result<void> VulkanCommandList::BindPipeline(const sparrow::rhi::IGraphicsPipeline* pipeline) {
-    if (state_ != sparrow::rhi::CommandListState::Recording) {
+    if (State() != sparrow::rhi::CommandListState::Recording) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("VulkanCommandList::BindPipeline");
     }
     const auto* vulkanPipeline = dynamic_cast<const VulkanPipeline*>(pipeline);
@@ -217,12 +223,42 @@ sparrow::Result<void> VulkanCommandList::BindPipeline(const sparrow::rhi::IGraph
             .WithContext("VulkanCommandList::BindPipeline");
     }
     boundFormats_ = pipeline->Formats();
+    activeLayout_ = vulkanPipeline->LayoutHandle();
+    setLayouts_.clear();
+    setsBound_.clear();
+    for (std::size_t i = 0; const auto* layout = pipeline->SetLayout(i); ++i) {
+        setLayouts_.push_back(*layout);
+        setsBound_.push_back(layout->slots.empty());
+    }
     api_.CmdBindPipeline(buffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanPipeline->Handle());
     return {};
 }
 
+Result<void> VulkanCommandList::BindResourceSet(std::uint32_t index, const rhi::IResourceBindingSet& set,
+    const std::vector<std::uint32_t>& offsets) {
+    if (State() != rhi::CommandListState::Recording || activeLayout_ == VK_NULL_HANDLE) {
+        return Error{ErrorCode::InvalidState, "resource binding requires a recording list with a pipeline"}.WithContext("BindResourceSet");
+    }
+    const auto* owned = dynamic_cast<const VulkanResourceBindingSet*>(&set);
+    if (owned == nullptr || owned->Storage()->owner.get() != descriptors_) {
+        return Error{ErrorCode::InvalidHandle, "foreign resource set"}.WithContext("BindResourceSet");
+    }
+    if (index >= setLayouts_.size() || !(setLayouts_[index] == set.Layout())) {
+        return Error{ErrorCode::InvalidArgument, "resource set does not match the pipeline layout"}.WithContext("BindResourceSet");
+    }
+    const auto& storage = owned->Storage();
+    if (auto result = rhi::ValidateDynamicOffsets(storage->dynamicBindings, offsets); !result) {
+        return result.ErrorValue();
+    }
+    retainedSets_.push_back(storage);
+    setsBound_[index] = true;
+    api_.CmdBindDescriptorSet(buffer_, activeLayout_, index, storage->native,
+        static_cast<std::uint32_t>(offsets.size()), offsets.data());
+    return {};
+}
+
 sparrow::Result<void> VulkanCommandList::BindVertexBuffer(std::uint32_t binding, const sparrow::rhi::IBuffer* buffer, std::uint64_t offset) {
-    if (state_ != sparrow::rhi::CommandListState::Recording) {
+    if (State() != sparrow::rhi::CommandListState::Recording) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("VulkanCommandList::BindVertexBuffer");
     }
     const auto* vulkanBuffer = static_cast<const VulkanBuffer*>(buffer);
@@ -233,19 +269,22 @@ sparrow::Result<void> VulkanCommandList::BindVertexBuffer(std::uint32_t binding,
 }
 
 sparrow::Result<void> VulkanCommandList::Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) {
-    if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
+    if (State() != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "draw outside rendering"}.WithContext("VulkanCommandList::Draw");
     }
     if (activeFormats_ && (!boundFormats_ || *activeFormats_ != *boundFormats_)) {
         return Error{ErrorCode::InvalidPipelineDescription, "draw requires a pipeline with matching attachment formats"}
             .WithContext("VulkanCommandList::Draw");
     }
+    if (std::find(setsBound_.begin(), setsBound_.end(), false) != setsBound_.end()) {
+        return Error{ErrorCode::InvalidState, "draw is missing resource sets"}.WithContext("Draw");
+    }
     api_.CmdDraw(buffer_, vertexCount, instanceCount, firstVertex, firstInstance);
     return {};
 }
 
 sparrow::Result<void> VulkanCommandList::TransitionColorAttachment(void* image, bool toRender) {
-    if (state_ != sparrow::rhi::CommandListState::Recording) {
+    if (State() != sparrow::rhi::CommandListState::Recording) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("VulkanCommandList::TransitionColorAttachment");
     }
     VkImageMemoryBarrier barrier{};

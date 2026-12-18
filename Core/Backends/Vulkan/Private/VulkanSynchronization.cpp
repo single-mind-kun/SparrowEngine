@@ -1,7 +1,6 @@
 #include "VulkanSynchronization.h"
 
-#include "VulkanCommandList.h"
-
+#include <limits>
 #include <string>
 
 namespace sparrow::vulkan {
@@ -11,6 +10,9 @@ VulkanFence::VulkanFence(IVulkanCommandApi& api, VkDevice device, VkFence fence)
 
 VulkanFence::~VulkanFence() {
     if (fence_ != VK_NULL_HANDLE) {
+        if (!commands_.empty()) {
+            (void)Wait(std::numeric_limits<std::uint64_t>::max());
+        }
         api_.DestroyFence(device_, fence_);
         fence_ = VK_NULL_HANDLE;
     }
@@ -21,8 +23,10 @@ sparrow::rhi::FenceWaitStatus VulkanFence::Wait(std::uint64_t timeoutNs) {
     switch (result) {
         case VK_SUCCESS:
             signaled_ = true;
-            for (auto* command : commands_) {
-                command->MarkExecutable();
+            for (const auto& command : commands_) {
+                if (auto state = command.lock()) {
+                    *state = rhi::CommandListState::Executable;
+                }
             }
             commands_.clear();
             return sparrow::rhi::FenceWaitStatus::Success;

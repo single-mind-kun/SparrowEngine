@@ -4,6 +4,7 @@
 #include <Sparrow/RHI/Device.h>
 
 #include "QueuePlanner.h"
+#include "VulkanBindingLayout.h"
 #include "VulkanBuffer.h"
 #include "VulkanBufferApi.h"
 #include "VulkanCommandApi.h"
@@ -54,6 +55,7 @@ public:
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::ITextureView& view, rhi::ResourceViewType type) override;
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
     Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
+    Result<std::unique_ptr<rhi::IBindingLayout>> CreateBindingLayout(const rhi::BindingLayoutDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
 
@@ -74,12 +76,15 @@ private:
     std::shared_ptr<VulkanTextureContext> textures_;
     std::shared_ptr<VulkanBufferContext> buffers_;
     std::shared_ptr<VulkanSamplerContext> samplers_;
+    std::shared_ptr<VulkanBindingLayoutContext> bindingLayouts_;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     std::uint64_t nonCoherentAtomSize_ = 1;
     std::uint32_t maxColorAttachments_ = 0;
     rhi::BufferViewLimits constantViewLimits_{1, 0};
     rhi::BufferViewLimits storageViewLimits_{1, 0};
+    std::uint32_t maxBoundDescriptorSets_ = 0;
+    std::uint32_t maxPushConstantSize_ = 0;
 };
 
 }  // namespace sparrow::vulkan

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-05-add-rhi-binding-layouts/proposal.md)约定的绑定布局。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-05-add-rhi-binding-layouts/proposal.md)约定的绑定布局。
 
 **Architecture** 在 RHI 定义每个 set 的不可变 IBindingLayout，pipeline 描述持有有序布局引用。将 binding 按编号规范化，保留 MVP 空布局。固定 descriptor count 与 stage mask，descriptor indexing 留到后续需求。
 

@@ -247,12 +247,17 @@ private:
 
 class FakeGraphicsPipeline : public FakeRhiObject, public sparrow::rhi::IGraphicsPipeline {
 public:
-    FakeGraphicsPipeline(std::uint64_t owner, rhi::AttachmentFormats formats = {})
-        : FakeRhiObject(owner), formats_(std::move(formats)) {}
+    FakeGraphicsPipeline(std::uint64_t owner, rhi::AttachmentFormats formats,
+        std::vector<std::shared_ptr<const rhi::BindingLayoutDesc>> layouts)
+        : FakeRhiObject(owner), formats_(std::move(formats)), layouts_(std::move(layouts)) {}
     const rhi::AttachmentFormats& Formats() const override { return formats_; }
+    const rhi::BindingLayoutDesc* SetLayout(std::size_t set) const override {
+        return set < layouts_.size() ? layouts_[set].get() : nullptr;
+    }
 
 private:
     rhi::AttachmentFormats formats_;
+    std::vector<std::shared_ptr<const rhi::BindingLayoutDesc>> layouts_;
 };
 
 class FakeBuffer : public FakeRhiObject, public sparrow::rhi::IBuffer {

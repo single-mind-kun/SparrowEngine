@@ -73,12 +73,15 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     owner->buffers_ = std::make_shared<VulkanBufferContext>();
     owner->samplers_ = std::make_shared<VulkanSamplerContext>(
         samplerApi, device, info.samplerAnisotropy, info.maxSamplerAnisotropy);
+    owner->bindingLayouts_ = std::make_shared<VulkanBindingLayoutContext>(pipelineApi, device);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
     owner->maxColorAttachments_ = properties.limits.maxColorAttachments;
     owner->constantViewLimits_ = {properties.limits.minUniformBufferOffsetAlignment, properties.limits.maxUniformBufferRange};
     owner->storageViewLimits_ = {properties.limits.minStorageBufferOffsetAlignment, properties.limits.maxStorageBufferRange};
+    owner->maxBoundDescriptorSets_ = properties.limits.maxBoundDescriptorSets;
+    owner->maxPushConstantSize_ = properties.limits.maxPushConstantsSize;
 
     return owner;
 }
@@ -106,6 +109,9 @@ VulkanDevice::~VulkanDevice() {
         }
         if (samplers_) {
             samplers_->Close();
+        }
+        if (bindingLayouts_) {
+            bindingLayouts_->Close();
         }
         api_.DestroyDevice(device_);
         device_ = VK_NULL_HANDLE;
@@ -189,6 +195,10 @@ Result<std::unique_ptr<rhi::ISampler>> VulkanDevice::CreateSampler(const rhi::Sa
     return VulkanSampler::Create(samplers_, desc);
 }
 
+Result<std::unique_ptr<rhi::IBindingLayout>> VulkanDevice::CreateBindingLayout(const rhi::BindingLayoutDesc& desc) {
+    return VulkanBindingLayout::Create(bindingLayouts_, desc);
+}
+
 Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
     const rhi::ITextureView& view, rhi::ResourceViewType type) {
     const auto* owned = dynamic_cast<const VulkanTextureView*>(&view);
@@ -235,7 +245,14 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> VulkanDevice::
         return Error{ErrorCode::InvalidPipelineDescription, "color attachment count exceeds the device limit"}
             .WithContext("CreateGraphicsPipeline");
     }
-    auto pipeline = VulkanPipeline::Create(pipelineApi_, device_, desc);
+    if (desc.setLayouts.size() > maxBoundDescriptorSets_) {
+        return Error{ErrorCode::InvalidPipelineDescription, "descriptor set count exceeds the device limit"}
+            .WithContext("CreateGraphicsPipeline");
+    }
+    if (auto result = rhi::ValidatePushConstantRanges(desc.pushConstants, maxPushConstantSize_); !result) {
+        return result.ErrorValue();
+    }
+    auto pipeline = VulkanPipeline::Create(pipelineApi_, device_, desc, bindingLayouts_.get());
     if (!pipeline) {
         return pipeline.ErrorValue();
     }

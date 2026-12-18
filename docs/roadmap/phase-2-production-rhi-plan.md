@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | P2.C01 | [`p2-01-add-rhi-texture-resources`](../../openspec/changes/archive/2026-12-18-p2-01-add-rhi-texture-resources/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-01-add-rhi-texture-resources.md) | 纹理与图像视图 | Phase 1 | Compile |
 | P2.C02 | [`p2-02-add-rhi-sampler-resources`](../../openspec/changes/archive/2026-12-18-p2-02-add-rhi-sampler-resources/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-02-add-rhi-sampler-resources.md) | 采样器 | Phase 1 | Compile |
-| P2.C03 | [`p2-03-add-rhi-render-targets`](../../openspec/changes/p2-03-add-rhi-render-targets/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-03-add-rhi-render-targets.md) | 颜色与深度附件 | P2.C01 | Resources |
+| P2.C03 | [`p2-03-add-rhi-render-targets`](../../openspec/changes/archive/2026-12-18-p2-03-add-rhi-render-targets/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-03-add-rhi-render-targets.md) | 颜色与深度附件 | P2.C01 | Resources |
 | P2.C04 | [`p2-04-add-rhi-resource-views`](../../openspec/changes/p2-04-add-rhi-resource-views/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-04-add-rhi-resource-views.md) | 资源视图 | P2.C01 | Compile |
 | P2.C05 | [`p2-05-add-rhi-binding-layouts`](../../openspec/changes/p2-05-add-rhi-binding-layouts/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-05-add-rhi-binding-layouts.md) | 绑定布局 | P2.C02、P2.C04 | Compile |
 | P2.C06 | [`p2-06-add-rhi-resource-bindings`](../../openspec/changes/p2-06-add-rhi-resource-bindings/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-06-add-rhi-resource-bindings.md) | 资源绑定 | P2.C04、P2.C05 | Bindings |
@@ -32,7 +32,8 @@ C03 的离屏 Vulkan smoke 先用后端私有 fixture 准备布局。C08 用内�
 1. 在最新 `develop` 上创建 `feature/<change>`。打开对应 proposal、delta spec、design 和 tasks 复核接口与前置，以 Superpowers 计划执行小步 Red/Green。需求或接口需要调整时先更新当前 change 的规格和计划。
 2. 对新增行为运行定向 CPU 用例。合并前运行表中的门禁和当前 change 的 OpenSpec strict validation。普通 change 使用增量 Debug 构建，关键节点以累计结果覆盖此前 change 的回归。
 3. 记录分支提交和门禁结果，核对实现与规格后归档当前 change，将 delta 同步进主规格。提交实现与归档，在功能分支完成所有修改。
-4. 切回 `develop`，用 `git merge --no-ff feature/<change>` 生成合并提交。核对 `git diff --exit-code feature/<change> HEAD`；若目标树不同，在合并树重跑对应门禁。合并提交存在且对应门禁通过后再创建下一个分支。
+4. 切回 `develop`，用 `git merge --no-ff feature/<change>` 生成合并提交。核对 `git diff --exit-code feature/<change> HEAD`；若目标树不同，在合并树重跑对应门禁。
+5. 用 `git push origin develop:develop` 推送合并提交，确认 `origin/develop` 与本地 `develop` 一致，再创建下一个分支。
 
 每次验证失败都在当前 change 内处理。任何检查点都可以为明确风险追加受影响的单测或 smoke，基于失败输出修复后再继续。
 

@@ -103,6 +103,7 @@ add_test(
 set_tests_properties(foundation.assert.death PROPERTIES
     WILL_FAIL TRUE
     LABELS "assert"
+    TIMEOUT 15
 )
 
 add_executable(sparrow_assert_release_tests
@@ -536,6 +537,27 @@ target_link_libraries(sparrow_phase2_sampler_resources PRIVATE sparrow::backend_
 sparrow_enable_warnings(sparrow_phase2_sampler_resources)
 add_test(NAME rhi.sampler-resources COMMAND sparrow_phase2_sampler_resources)
 set_tests_properties(rhi.sampler-resources PROPERTIES LABELS "unit;contract")
+
+add_executable(sparrow_phase2_render_targets
+    RHI/RenderTargetsTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_render_targets PRIVATE cxx_std_17)
+target_link_libraries(sparrow_phase2_render_targets PRIVATE sparrow::rhi)
+sparrow_enable_warnings(sparrow_phase2_render_targets)
+add_test(NAME rhi.render-targets COMMAND sparrow_phase2_render_targets)
+set_tests_properties(rhi.render-targets PROPERTIES LABELS "unit;contract")
+
+add_executable(sparrow_vulkan_offscreen_render_smoke
+    Backends/Vulkan/OffscreenRenderSmoke.cpp
+)
+target_compile_features(sparrow_vulkan_offscreen_render_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_offscreen_render_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_offscreen_render_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_offscreen_render_smoke)
+add_test(NAME vulkan.offscreen-render-smoke COMMAND sparrow_vulkan_offscreen_render_smoke)
+set_tests_properties(vulkan.offscreen-render-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
 
 add_executable(sparrow_vulkan_buffer_tests
     Backends/Vulkan/VulkanBufferTests.cpp

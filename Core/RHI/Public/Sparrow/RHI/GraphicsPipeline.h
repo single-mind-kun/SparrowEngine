@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/RenderingCommands.h>
 #include <Sparrow/RHI/ShaderModule.h>
 #include <Sparrow/RHI/Types.h>
 
@@ -34,6 +35,8 @@ enum class CullMode {
     None,
 };
 
+enum class DepthCompareOp { Never, Less, Equal, LessEqual, Greater, NotEqual, GreaterEqual, Always };
+
 struct GraphicsPipelineDesc {
     const IShaderModule* vertex = nullptr;
     const IShaderModule* fragment = nullptr;
@@ -42,7 +45,19 @@ struct GraphicsPipelineDesc {
     PrimitiveTopology topology = PrimitiveTopology::TriangleList;
     CullMode cullMode = CullMode::None;
     ColorFormat colorFormat = ColorFormat::Unknown;
+    std::vector<TextureFormat> colorFormats;
+    TextureFormat depthFormat = TextureFormat::Unknown;
+    bool depthTest = false;
+    bool depthWrite = false;
+    DepthCompareOp depthCompare = DepthCompareOp::Less;
 };
+
+inline AttachmentFormats PipelineAttachmentFormats(const GraphicsPipelineDesc& desc) {
+    if (!desc.colorFormats.empty()) {
+        return {desc.colorFormats, desc.depthFormat};
+    }
+    return {{ToTextureFormat(desc.colorFormat)}, desc.depthFormat};
+}
 
 class IGraphicsPipeline {
 public:
@@ -50,6 +65,7 @@ public:
     IGraphicsPipeline& operator=(const IGraphicsPipeline&) = delete;
 
     virtual ~IGraphicsPipeline() = default;
+    virtual const AttachmentFormats& Formats() const = 0;
 
 protected:
     IGraphicsPipeline() = default;
@@ -86,8 +102,17 @@ inline sparrow::Result<void> ValidateGraphicsPipeline(const GraphicsPipelineDesc
             return sparrow::Error{sparrow::ErrorCode::InvalidPipelineDescription, "attribute references unknown binding"}.WithContext("ValidateGraphicsPipeline");
         }
     }
-    if (desc.colorFormat == ColorFormat::Unknown) {
-        return sparrow::Error{sparrow::ErrorCode::InvalidPipelineDescription, "unknown color format"}.WithContext("ValidateGraphicsPipeline");
+    const auto formats = PipelineAttachmentFormats(desc);
+    for (const auto format : formats.colors) {
+        if (!IsColorTextureFormat(format)) {
+            return Error{ErrorCode::InvalidPipelineDescription, "invalid color attachment format"}.WithContext("ValidateGraphicsPipeline");
+        }
+    }
+    if ((formats.depth != TextureFormat::Unknown && formats.depth != TextureFormat::D32Float) ||
+        ((desc.depthTest || desc.depthWrite) && formats.depth == TextureFormat::Unknown) ||
+        (desc.depthWrite && !desc.depthTest) ||
+        static_cast<unsigned>(desc.depthCompare) > static_cast<unsigned>(DepthCompareOp::Always)) {
+        return Error{ErrorCode::InvalidPipelineDescription, "invalid depth attachment configuration"}.WithContext("ValidateGraphicsPipeline");
     }
     return {};
 }

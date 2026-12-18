@@ -18,10 +18,10 @@ public:
     const std::shared_ptr<const rhi::TextureDesc> storage;
 };
 
-class FakeTextureView final : public rhi::ITextureView {
+class FakeTextureView final : public FakeRhiObject, public rhi::ITextureView {
 public:
-    FakeTextureView(std::shared_ptr<const rhi::TextureDesc> texture, const rhi::TextureViewDesc& desc)
-        : texture_(std::move(texture)), desc_(desc) {}
+    FakeTextureView(std::uint64_t owner, std::shared_ptr<const rhi::TextureDesc> texture, const rhi::TextureViewDesc& desc)
+        : FakeRhiObject(owner), texture_(std::move(texture)), desc_(desc) {}
 
     const rhi::TextureViewDesc& Description() const override { return desc_; }
     const rhi::TextureDesc& TextureDescription() const override { return *texture_; }
@@ -69,7 +69,7 @@ Result<std::unique_ptr<rhi::ITextureView>> FakeDevice::CreateTextureView(
     if (auto validation = rhi::ValidateTextureViewDesc(owned->Description(), desc); !validation) {
         return validation.ErrorValue();
     }
-    return std::unique_ptr<rhi::ITextureView>(std::make_unique<FakeTextureView>(owned->storage, desc));
+    return std::unique_ptr<rhi::ITextureView>(std::make_unique<FakeTextureView>(ownerId_, owned->storage, desc));
 }
 
 Result<std::unique_ptr<rhi::ISampler>> FakeDevice::CreateSampler(const rhi::SamplerDesc& desc) {

@@ -43,6 +43,29 @@ SP_TEST(vulkan_pipeline_uses_dynamic_rendering_color_format) {
     desc.bindings = {{0, 20}};
     desc.attributes = {{0, 0, sparrow::rhi::VertexFormat::Float2, 0}, {1, 0, sparrow::rhi::VertexFormat::Float3, 8}};
     desc.colorFormat = sparrow::rhi::ColorFormat::Bgra8Srgb;
-    auto pipeline = sparrow::vulkan::VulkanPipeline::Create(api, reinterpret_cast<VkDevice>(0x1), desc, VK_FORMAT_B8G8R8A8_SRGB).Value();
+    auto pipeline = sparrow::vulkan::VulkanPipeline::Create(api, reinterpret_cast<VkDevice>(0x1), desc).Value();
     SP_CHECK(pipeline && api.colorAttachmentFormat == VK_FORMAT_B8G8R8A8_SRGB);
+}
+
+SP_TEST(vulkan_pipeline_maps_typed_color_and_depth_configuration) {
+    using namespace sparrow::rhi;
+    sparrow::test::FakeVulkanPipelineApi api;
+    const auto code = ValidSpirv();
+    const auto device = reinterpret_cast<VkDevice>(0x1);
+    auto vertex = sparrow::vulkan::VulkanShaderModule::Create(
+        api, device, {ShaderStage::Vertex, code.data(), code.size()}).Value();
+    auto fragment = sparrow::vulkan::VulkanShaderModule::Create(
+        api, device, {ShaderStage::Fragment, code.data(), code.size()}).Value();
+    GraphicsPipelineDesc desc;
+    desc.vertex = vertex.get();
+    desc.fragment = fragment.get();
+    desc.colorFormats = {TextureFormat::Rgba8Unorm};
+    desc.depthFormat = TextureFormat::D32Float;
+    desc.depthTest = true;
+    desc.depthWrite = true;
+    desc.depthCompare = DepthCompareOp::GreaterEqual;
+    const auto pipeline = sparrow::vulkan::VulkanPipeline::Create(api, device, desc);
+    SP_CHECK(pipeline && api.colorAttachmentFormat == VK_FORMAT_R8G8B8A8_UNORM);
+    SP_CHECK(api.depthAttachmentFormat == VK_FORMAT_D32_SFLOAT);
+    SP_CHECK(api.depthTest && api.depthWrite && api.depthCompare == VK_COMPARE_OP_GREATER_OR_EQUAL);
 }

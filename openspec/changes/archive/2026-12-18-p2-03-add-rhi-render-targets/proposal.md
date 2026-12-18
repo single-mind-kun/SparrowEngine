@@ -23,4 +23,4 @@ MVP 只能通过一个 opaque color view 渲染，离屏目标及深度附件需
 ## Impact
 
 - 直接前置为 P2.C01，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/RenderingCommands.h`、`Core/RHI/Public/Sparrow/RHI/CommandList.h`、`Tests/Fakes/RHI/FakeRhiObjects.h`、`Core/RHI/Public/Sparrow/RHI/GraphicsPipeline.h`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-03-add-rhi-render-targets.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/RenderingCommands.h`、`Core/RHI/Public/Sparrow/RHI/CommandList.h`、`Tests/Fakes/RHI/FakeRhiObjects.h`、`Core/RHI/Public/Sparrow/RHI/GraphicsPipeline.h`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-03-add-rhi-render-targets.md)。

@@ -74,6 +74,7 @@ private:
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     std::uint64_t nonCoherentAtomSize_ = 1;
+    std::uint32_t maxColorAttachments_ = 0;
 };
 
 }  // namespace sparrow::vulkan

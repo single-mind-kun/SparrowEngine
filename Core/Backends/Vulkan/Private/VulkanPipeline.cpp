@@ -1,6 +1,8 @@
 #include "VulkanPipeline.h"
+#include "VulkanTexture.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace sparrow::vulkan {
@@ -17,19 +19,18 @@ VkFormat ToVkVertexFormat(sparrow::rhi::VertexFormat format) {
     }
 }
 
-VkFormat ToVkColorFormat(sparrow::rhi::ColorFormat format) {
-    switch (format) {
-        case sparrow::rhi::ColorFormat::Bgra8Srgb:
-            return VK_FORMAT_B8G8R8A8_SRGB;
-        case sparrow::rhi::ColorFormat::Bgra8Unorm:
-            return VK_FORMAT_B8G8R8A8_UNORM;
-        case sparrow::rhi::ColorFormat::Rgba8Srgb:
-            return VK_FORMAT_R8G8B8A8_SRGB;
-        case sparrow::rhi::ColorFormat::Rgba8Unorm:
-            return VK_FORMAT_R8G8B8A8_UNORM;
-        default:
-            return VK_FORMAT_UNDEFINED;
+VkCompareOp ToVkCompare(rhi::DepthCompareOp op) {
+    switch (op) {
+        case rhi::DepthCompareOp::Never: return VK_COMPARE_OP_NEVER;
+        case rhi::DepthCompareOp::Less: return VK_COMPARE_OP_LESS;
+        case rhi::DepthCompareOp::Equal: return VK_COMPARE_OP_EQUAL;
+        case rhi::DepthCompareOp::LessEqual: return VK_COMPARE_OP_LESS_OR_EQUAL;
+        case rhi::DepthCompareOp::Greater: return VK_COMPARE_OP_GREATER;
+        case rhi::DepthCompareOp::NotEqual: return VK_COMPARE_OP_NOT_EQUAL;
+        case rhi::DepthCompareOp::GreaterEqual: return VK_COMPARE_OP_GREATER_OR_EQUAL;
+        case rhi::DepthCompareOp::Always: return VK_COMPARE_OP_ALWAYS;
     }
+    return VK_COMPARE_OP_NEVER;
 }
 
 }  // namespace
@@ -37,8 +38,13 @@ VkFormat ToVkColorFormat(sparrow::rhi::ColorFormat format) {
 sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
     IVulkanPipelineApi& api,
     VkDevice device,
-    const sparrow::rhi::GraphicsPipelineDesc& desc,
-    VkFormat colorFormat) {
+    const sparrow::rhi::GraphicsPipelineDesc& desc) {
+    auto formats = rhi::PipelineAttachmentFormats(desc);
+    std::vector<VkFormat> colorFormats;
+    colorFormats.reserve(formats.colors.size());
+    for (const auto format : formats.colors) {
+        colorFormats.push_back(ToVkTextureFormat(format));
+    }
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
 
@@ -111,11 +117,18 @@ sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
 
     VkPipelineColorBlendAttachmentState attachment{};
     attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+    const std::vector<VkPipelineColorBlendAttachmentState> blendAttachments(colorFormats.size(), attachment);
 
     VkPipelineColorBlendStateCreateInfo colorBlend{};
     colorBlend.sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO;
-    colorBlend.attachmentCount = 1;
-    colorBlend.pAttachments = &attachment;
+    colorBlend.attachmentCount = static_cast<std::uint32_t>(blendAttachments.size());
+    colorBlend.pAttachments = blendAttachments.data();
+
+    VkPipelineDepthStencilStateCreateInfo depth{};
+    depth.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO;
+    depth.depthTestEnable = desc.depthTest ? VK_TRUE : VK_FALSE;
+    depth.depthWriteEnable = desc.depthWrite ? VK_TRUE : VK_FALSE;
+    depth.depthCompareOp = ToVkCompare(desc.depthCompare);
 
     VkDynamicState dynamicStates[] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR};
     VkPipelineDynamicStateCreateInfo dynamicState{};
@@ -125,8 +138,9 @@ sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
 
     VkPipelineRenderingCreateInfo rendering{};
     rendering.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
-    rendering.colorAttachmentCount = 1;
-    rendering.pColorAttachmentFormats = &colorFormat;
+    rendering.colorAttachmentCount = static_cast<std::uint32_t>(colorFormats.size());
+    rendering.pColorAttachmentFormats = colorFormats.data();
+    rendering.depthAttachmentFormat = ToVkTextureFormat(formats.depth);
 
     VkGraphicsPipelineCreateInfo pipelineInfo{};
     pipelineInfo.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO;
@@ -139,6 +153,7 @@ sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
     pipelineInfo.pRasterizationState = &rasterization;
     pipelineInfo.pMultisampleState = &multisample;
     pipelineInfo.pColorBlendState = &colorBlend;
+    pipelineInfo.pDepthStencilState = &depth;
     pipelineInfo.pDynamicState = &dynamicState;
     pipelineInfo.layout = layout;
     pipelineInfo.renderPass = VK_NULL_HANDLE;
@@ -150,11 +165,12 @@ sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreateGraphicsPipelines failed: " + std::to_string(result)}.WithContext("vkCreateGraphicsPipelines");
     }
 
-    return std::unique_ptr<VulkanPipeline>(new VulkanPipeline(api, device, pipeline, layout));
+    return std::unique_ptr<VulkanPipeline>(new VulkanPipeline(api, device, pipeline, layout, std::move(formats)));
 }
 
-VulkanPipeline::VulkanPipeline(IVulkanPipelineApi& api, VkDevice device, VkPipeline pipeline, VkPipelineLayout layout)
-    : api_(api), device_(device), pipeline_(pipeline), layout_(layout) {}
+VulkanPipeline::VulkanPipeline(IVulkanPipelineApi& api, VkDevice device, VkPipeline pipeline, VkPipelineLayout layout,
+    rhi::AttachmentFormats formats)
+    : api_(api), device_(device), pipeline_(pipeline), layout_(layout), formats_(std::move(formats)) {}
 
 VulkanPipeline::~VulkanPipeline() {
     if (pipeline_ != VK_NULL_HANDLE) {

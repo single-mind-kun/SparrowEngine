@@ -1,3 +1,12 @@
 #include <Sparrow/Foundation/Assert.h>
 
-int main() { SP_ASSERT(false, "expected death"); return 0; }
+#include <cstdlib>
+
+int main() {
+#ifdef _MSC_VER
+    // Keep the intentional abort non-interactive under CTest.
+    _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
+    SP_ASSERT(false, "expected death");
+    return 0;
+}

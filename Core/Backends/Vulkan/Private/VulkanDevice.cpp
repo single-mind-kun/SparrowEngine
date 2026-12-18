@@ -74,6 +74,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
+    owner->maxColorAttachments_ = properties.limits.maxColorAttachments;
 
     return owner;
 }
@@ -128,7 +129,8 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::Creat
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkAllocateCommandBuffers failed"}.WithContext("vkAllocateCommandBuffers");
     }
-    return std::unique_ptr<sparrow::rhi::ICommandList>(new VulkanCommandList(commandApi_, device_, *commandPool_, buffer));
+    return std::unique_ptr<sparrow::rhi::ICommandList>(
+        new VulkanCommandList(commandApi_, device_, *commandPool_, buffer, textures_.get(), maxColorAttachments_));
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> VulkanDevice::CreateFence() {
@@ -197,24 +199,11 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> VulkanDevice::
     if (!validation) {
         return validation.ErrorValue();
     }
-    VkFormat colorFormat = VK_FORMAT_UNDEFINED;
-    switch (desc.colorFormat) {
-        case sparrow::rhi::ColorFormat::Bgra8Srgb:
-            colorFormat = VK_FORMAT_B8G8R8A8_SRGB;
-            break;
-        case sparrow::rhi::ColorFormat::Bgra8Unorm:
-            colorFormat = VK_FORMAT_B8G8R8A8_UNORM;
-            break;
-        case sparrow::rhi::ColorFormat::Rgba8Srgb:
-            colorFormat = VK_FORMAT_R8G8B8A8_SRGB;
-            break;
-        case sparrow::rhi::ColorFormat::Rgba8Unorm:
-            colorFormat = VK_FORMAT_R8G8B8A8_UNORM;
-            break;
-        default:
-            break;
+    if (desc.colorFormats.size() > maxColorAttachments_) {
+        return Error{ErrorCode::InvalidPipelineDescription, "color attachment count exceeds the device limit"}
+            .WithContext("CreateGraphicsPipeline");
     }
-    auto pipeline = VulkanPipeline::Create(pipelineApi_, device_, desc, colorFormat);
+    auto pipeline = VulkanPipeline::Create(pipelineApi_, device_, desc);
     if (!pipeline) {
         return pipeline.ErrorValue();
     }

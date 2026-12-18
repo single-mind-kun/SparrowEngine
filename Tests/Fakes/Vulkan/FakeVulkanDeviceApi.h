@@ -18,6 +18,8 @@ public:
     VkResult CreateDevice(std::uint32_t, const VkDeviceCreateInfo* info, VkDevice* out) override {
         ++createDeviceCalls;
         if (info != nullptr) {
+            samplerAnisotropyEnabled = info->pEnabledFeatures != nullptr &&
+                info->pEnabledFeatures->samplerAnisotropy == VK_TRUE;
             for (std::uint32_t i = 0; i < info->enabledExtensionCount; ++i) {
                 enabledExtensions.emplace_back(info->ppEnabledExtensionNames[i]);
             }
@@ -54,6 +56,7 @@ public:
     VkResult createResult = VK_SUCCESS;
     std::vector<std::string> enabledExtensions;
     bool dynamicRenderingEnabled = false;
+    bool samplerAnisotropyEnabled = false;
     int createDeviceCalls = 0;
     std::vector<std::string> events_;
 };

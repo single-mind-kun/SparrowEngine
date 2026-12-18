@@ -95,6 +95,8 @@ private:
         features2.pNext = &dynamicRendering;
         vkGetPhysicalDeviceFeatures2(physicalDevice, &features2);
         info.dynamicRendering = dynamicRendering.dynamicRendering == VK_TRUE;
+        info.samplerAnisotropy = features2.features.samplerAnisotropy == VK_TRUE;
+        info.maxSamplerAnisotropy = properties.limits.maxSamplerAnisotropy;
 
         std::uint32_t familyCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &familyCount, nullptr);

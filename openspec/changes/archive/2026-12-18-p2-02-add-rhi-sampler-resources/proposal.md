@@ -23,4 +23,4 @@
 ## Impact
 
 - 直接前置为 Phase 1 基线，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Sampler.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/Backends/Vulkan/Private/VulkanDeviceApi.h`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-02-add-rhi-sampler-resources.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Sampler.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/Backends/Vulkan/Private/VulkanDeviceApi.h`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-02-add-rhi-sampler-resources.md)。

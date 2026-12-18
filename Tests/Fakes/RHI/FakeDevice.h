@@ -51,6 +51,9 @@ public:
 
     Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const rhi::TextureDesc& desc) override;
     Result<std::unique_ptr<rhi::ITextureView>> CreateTextureView(const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) override;
+    Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
+
+    void SetSamplerAnisotropyLimit(float limit) { samplerAnisotropyLimit_ = limit; }
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override {
         auto validation = sparrow::rhi::ValidateShaderModule(desc);
@@ -86,6 +89,7 @@ private:
 
     FakeBackend* backend_ = nullptr;
     std::uint64_t ownerId_ = 0;
+    float samplerAnisotropyLimit_ = 1.0f;
 };
 
 }  // namespace sparrow::test

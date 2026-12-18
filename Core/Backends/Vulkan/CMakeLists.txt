@@ -14,6 +14,7 @@ add_library(sparrow_backend_vulkan STATIC
     Private/VulkanSynchronization.cpp
     Private/VulkanBuffer.cpp
     Private/VulkanTexture.cpp
+    Private/VulkanSampler.cpp
     Private/VulkanShaderModule.cpp
     Private/VulkanPipeline.cpp
 )

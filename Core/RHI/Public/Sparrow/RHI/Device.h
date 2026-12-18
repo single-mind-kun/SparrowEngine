@@ -6,6 +6,7 @@
 #include <Sparrow/RHI/GraphicsPipeline.h>
 #include <Sparrow/RHI/Queue.h>
 #include <Sparrow/RHI/ShaderModule.h>
+#include <Sparrow/RHI/Texture.h>
 
 #include <memory>
 
@@ -27,6 +28,8 @@ public:
     virtual sparrow::Result<std::unique_ptr<IFence>> CreateFence() = 0;
     virtual sparrow::Result<std::unique_ptr<ISemaphore>> CreateBinarySemaphore() = 0;
     virtual sparrow::Result<std::unique_ptr<IBuffer>> CreateBuffer(const BufferDesc& desc) = 0;
+    virtual Result<std::unique_ptr<ITexture>> CreateTexture(const TextureDesc& desc) = 0;
+    virtual Result<std::unique_ptr<ITextureView>> CreateTextureView(const ITexture& texture, const TextureViewDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IShaderModule>> CreateShaderModule(const ShaderModuleDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IGraphicsPipeline>> CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IQueue>> CreateGraphicsQueue() = 0;

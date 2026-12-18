@@ -12,7 +12,8 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     IVulkanBufferApi& bufferApi,
     IVulkanPipelineApi& pipelineApi,
     const PhysicalDeviceInfo& info,
-    const QueuePlan& plan) {
+    const QueuePlan& plan,
+    IVulkanTextureApi& textureApi) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
     queueCreateInfos.reserve(plan.uniqueFamilies.size());
     const float priority = 1.0f;
@@ -61,6 +62,8 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
 
     owner->physicalDevice_ = api.PhysicalDeviceHandle(info.stableId);
     bufferApi.GetPhysicalDeviceMemoryProperties(owner->physicalDevice_, &owner->memoryProperties_);
+    owner->textures_ = std::make_shared<VulkanTextureContext>(
+        textureApi, bufferApi, device, owner->physicalDevice_, owner->memoryProperties_);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
@@ -79,10 +82,13 @@ VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi,
       alive_(std::make_shared<std::atomic<bool>>(true)) {}
 
 VulkanDevice::~VulkanDevice() {
-    commandPool_.reset();
     if (device_ != VK_NULL_HANDLE) {
         api_.DeviceWaitIdle(device_);
         alive_->store(false);
+        commandPool_.reset();
+        if (textures_) {
+            textures_->Close();
+        }
         api_.DestroyDevice(device_);
         device_ = VK_NULL_HANDLE;
     }
@@ -149,6 +155,15 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> VulkanDevice::CreateBuff
         return buffer.ErrorValue();
     }
     return std::unique_ptr<sparrow::rhi::IBuffer>(std::move(buffer).Value());
+}
+
+Result<std::unique_ptr<rhi::ITexture>> VulkanDevice::CreateTexture(const rhi::TextureDesc& desc) {
+    return textures_->CreateTexture(textures_, desc);
+}
+
+Result<std::unique_ptr<rhi::ITextureView>> VulkanDevice::CreateTextureView(
+    const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) {
+    return textures_->CreateView(texture, desc);
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> VulkanDevice::CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) {

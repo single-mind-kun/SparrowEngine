@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-01-add-rhi-texture-resources/proposal.md)约定的纹理与图像视图。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-01-add-rhi-texture-resources/proposal.md)约定的纹理与图像视图。
 
 **Architecture** 保留交换链的 ColorFormat；新增 TextureFormat 与共用的颜色/深度映射。普通纹理拥有图像，视图持有内部纹理引用，销毁顺序为 view、image、memory。先使用 Vulkan device-local 独立分配，C07 替换分配策略。
 

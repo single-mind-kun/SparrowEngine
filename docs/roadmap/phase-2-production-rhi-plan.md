@@ -8,7 +8,7 @@
 
 | ID | OpenSpec 与 Superpowers | 主要交付 | 能力前置 | 合并门禁 |
 |---|---|---|---|---|
-| P2.C01 | [`p2-01-add-rhi-texture-resources`](../../openspec/changes/p2-01-add-rhi-texture-resources/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-01-add-rhi-texture-resources.md) | 纹理与图像视图 | Phase 1 | Compile |
+| P2.C01 | [`p2-01-add-rhi-texture-resources`](../../openspec/changes/archive/2026-12-18-p2-01-add-rhi-texture-resources/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-01-add-rhi-texture-resources.md) | 纹理与图像视图 | Phase 1 | Compile |
 | P2.C02 | [`p2-02-add-rhi-sampler-resources`](../../openspec/changes/p2-02-add-rhi-sampler-resources/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-02-add-rhi-sampler-resources.md) | 采样器 | Phase 1 | Compile |
 | P2.C03 | [`p2-03-add-rhi-render-targets`](../../openspec/changes/p2-03-add-rhi-render-targets/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-03-add-rhi-render-targets.md) | 颜色与深度附件 | P2.C01 | Resources |
 | P2.C04 | [`p2-04-add-rhi-resource-views`](../../openspec/changes/p2-04-add-rhi-resource-views/proposal.md) · [实施步骤](../../docs/superpowers/plans/2026-12-17-p2-04-add-rhi-resource-views.md) | 资源视图 | P2.C01 | Compile |

@@ -14,6 +14,7 @@
 #include "VulkanQueue.h"
 #include "VulkanShaderModule.h"
 #include "VulkanSynchronization.h"
+#include "VulkanTexture.h"
 
 #include <atomic>
 #include <memory>
@@ -32,7 +33,8 @@ public:
         IVulkanBufferApi& bufferApi,
         IVulkanPipelineApi& pipelineApi,
         const PhysicalDeviceInfo& info,
-        const QueuePlan& plan);
+        const QueuePlan& plan,
+        IVulkanTextureApi& textureApi = DefaultVulkanTextureApi());
 
     ~VulkanDevice() override;
 
@@ -45,6 +47,8 @@ public:
     sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> CreateFence() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::ISemaphore>> CreateBinarySemaphore() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> CreateBuffer(const sparrow::rhi::BufferDesc& desc) override;
+    Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const rhi::TextureDesc& desc) override;
+    Result<std::unique_ptr<rhi::ITextureView>> CreateTextureView(const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
 
@@ -62,6 +66,7 @@ private:
     VkQueue presentQueue_ = VK_NULL_HANDLE;
     std::shared_ptr<std::atomic<bool>> alive_;
     std::unique_ptr<VulkanCommandPool> commandPool_;
+    std::shared_ptr<VulkanTextureContext> textures_;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     std::uint64_t nonCoherentAtomSize_ = 1;

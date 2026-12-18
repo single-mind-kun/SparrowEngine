@@ -23,4 +23,4 @@
 ## Impact
 
 - 直接前置为 Phase 1 基线，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Texture.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Tests/Fakes/RHI/FakeRhiObjects.h`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-01-add-rhi-texture-resources.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Texture.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Tests/Fakes/RHI/FakeRhiObjects.h`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-01-add-rhi-texture-resources.md)。

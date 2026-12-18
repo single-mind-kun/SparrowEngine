@@ -68,7 +68,8 @@ public:
         if (!validation) {
             return validation.ErrorValue();
         }
-        return std::unique_ptr<sparrow::rhi::IGraphicsPipeline>(new FakeGraphicsPipeline(ownerId_));
+        return std::unique_ptr<sparrow::rhi::IGraphicsPipeline>(
+            new FakeGraphicsPipeline(ownerId_, rhi::PipelineAttachmentFormats(desc)));
     }
 
     std::unique_ptr<FakeQueue> CreateQueue() {

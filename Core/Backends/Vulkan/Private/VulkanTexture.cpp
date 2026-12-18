@@ -37,7 +37,9 @@ public:
     void DestroyImageView(VkDevice device, VkImageView view) override { vkDestroyImageView(device, view, nullptr); }
 };
 
-VkFormat ToVkFormat(rhi::TextureFormat format) {
+}  // namespace
+
+VkFormat ToVkTextureFormat(rhi::TextureFormat format) {
     switch (format) {
         case rhi::TextureFormat::Bgra8Srgb: return VK_FORMAT_B8G8R8A8_SRGB;
         case rhi::TextureFormat::Bgra8Unorm: return VK_FORMAT_B8G8R8A8_UNORM;
@@ -48,6 +50,8 @@ VkFormat ToVkFormat(rhi::TextureFormat format) {
     }
     return VK_FORMAT_UNDEFINED;
 }
+
+namespace {
 
 VkImageUsageFlags ToVkUsage(rhi::TextureUsage usage) {
     constexpr std::pair<rhi::TextureUsage, VkImageUsageFlagBits> usages[] = {
@@ -133,6 +137,7 @@ VulkanTextureView::~VulkanTextureView() {
 }
 
 const rhi::TextureDesc& VulkanTextureView::TextureDescription() const { return texture_->desc; }
+bool VulkanTextureView::BelongsTo(const VulkanTextureContext* owner) const { return texture_->owner.get() == owner; }
 
 void VulkanTextureView::DestroyNative() {
     if (view_ != VK_NULL_HANDLE) {
@@ -154,7 +159,7 @@ Result<std::unique_ptr<rhi::ITexture>> VulkanTextureContext::CreateTexture(
     info.sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO;
     info.flags = desc.dimension == rhi::TextureDimension::Cube ? VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT : 0;
     info.imageType = desc.dimension == rhi::TextureDimension::Texture3D ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D;
-    info.format = ToVkFormat(desc.format);
+    info.format = ToVkTextureFormat(desc.format);
     info.extent = {desc.extent.width, desc.extent.height, desc.extent.depth};
     info.mipLevels = desc.mipLevels;
     info.arrayLayers = desc.arrayLayers;
@@ -237,7 +242,7 @@ Result<std::unique_ptr<rhi::ITextureView>> VulkanTextureContext::CreateView(
     info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
     info.image = vulkanTexture->Handle();
     info.viewType = ToVkViewType(textureDesc.dimension, desc.layerCount);
-    info.format = ToVkFormat(textureDesc.format);
+    info.format = ToVkTextureFormat(textureDesc.format);
     info.subresourceRange.aspectMask = desc.aspect == rhi::TextureAspect::Depth
         ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     info.subresourceRange.baseMipLevel = desc.firstMip;

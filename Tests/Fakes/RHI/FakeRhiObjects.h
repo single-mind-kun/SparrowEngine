@@ -10,7 +10,9 @@
 
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace sparrow::test {
@@ -34,6 +36,7 @@ public:
             return sparrow::Error{sparrow::ErrorCode::InvalidState, "cannot reset a recording or pending command list"}.WithContext("FakeCommandList::Reset");
         }
         state_ = sparrow::rhi::CommandListState::Initial;
+        boundFormats_.reset();
         return {};
     }
 
@@ -46,8 +49,8 @@ public:
     }
 
     sparrow::Result<void> End() override {
-        if (state_ != sparrow::rhi::CommandListState::Recording) {
-            return sparrow::Error{sparrow::ErrorCode::InvalidState, "command list is not recording"}.WithContext("FakeCommandList::End");
+        if (state_ != sparrow::rhi::CommandListState::Recording || insideRendering_) {
+            return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording or still rendering"}.WithContext("FakeCommandList::End");
         }
         state_ = sparrow::rhi::CommandListState::Executable;
         return {};
@@ -64,12 +67,35 @@ public:
         return {};
     }
 
+    Result<void> BeginRendering(const rhi::RenderingDesc& desc) override {
+        if (state_ != rhi::CommandListState::Recording || insideRendering_) {
+            return Error{ErrorCode::InvalidState, "not recording or already rendering"}.WithContext("FakeCommandList::BeginRendering");
+        }
+        auto formats = rhi::ValidateRenderingDesc(desc);
+        if (!formats) {
+            return formats.ErrorValue();
+        }
+        for (const auto& color : desc.colors) {
+            if (!Owns(color.view)) {
+                return Error{ErrorCode::InvalidHandle, "foreign color attachment"}.WithContext("FakeCommandList::BeginRendering");
+            }
+        }
+        if (desc.depth && !Owns(desc.depth->view)) {
+            return Error{ErrorCode::InvalidHandle, "foreign depth attachment"}.WithContext("FakeCommandList::BeginRendering");
+        }
+        activeFormats_ = std::move(formats).Value();
+        events_.push_back("BeginRendering");
+        insideRendering_ = true;
+        return {};
+    }
+
     sparrow::Result<void> EndRendering() override {
         if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
             return sparrow::Error{sparrow::ErrorCode::InvalidState, "not rendering"}.WithContext("FakeCommandList::EndRendering");
         }
         events_.push_back("EndRendering");
         insideRendering_ = false;
+        activeFormats_.reset();
         return {};
     }
 
@@ -81,6 +107,11 @@ public:
         if (object == nullptr || object->OwnerId() != OwnerId()) {
             return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "foreign pipeline"}.WithContext("FakeCommandList::BindPipeline");
         }
+        if (activeFormats_ && *activeFormats_ != pipeline->Formats()) {
+            return Error{ErrorCode::InvalidPipelineDescription, "pipeline attachment formats do not match"}
+                .WithContext("FakeCommandList::BindPipeline");
+        }
+        boundFormats_ = pipeline->Formats();
         events_.push_back("BindPipeline");
         return {};
     }
@@ -101,6 +132,10 @@ public:
         if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
             return sparrow::Error{sparrow::ErrorCode::InvalidState, "draw outside rendering"}.WithContext("FakeCommandList::Draw");
         }
+        if (activeFormats_ && (!boundFormats_ || *activeFormats_ != *boundFormats_)) {
+            return Error{ErrorCode::InvalidPipelineDescription, "draw requires a pipeline with matching attachment formats"}
+                .WithContext("FakeCommandList::Draw");
+        }
         events_.push_back("Draw:" + std::to_string(vertexCount) + ":" + std::to_string(instanceCount));
         return {};
     }
@@ -119,8 +154,15 @@ public:
     void MarkExecutable() { state_ = sparrow::rhi::CommandListState::Executable; }
 
 private:
+    bool Owns(const rhi::ITextureView* view) const {
+        const auto* object = dynamic_cast<const FakeRhiObject*>(view);
+        return object != nullptr && object->OwnerId() == OwnerId();
+    }
+
     sparrow::rhi::CommandListState state_ = sparrow::rhi::CommandListState::Initial;
     bool insideRendering_ = false;
+    std::optional<rhi::AttachmentFormats> activeFormats_;
+    std::optional<rhi::AttachmentFormats> boundFormats_;
     std::vector<std::string> events_;
 };
 
@@ -204,7 +246,12 @@ private:
 
 class FakeGraphicsPipeline : public FakeRhiObject, public sparrow::rhi::IGraphicsPipeline {
 public:
-    explicit FakeGraphicsPipeline(std::uint64_t owner) : FakeRhiObject(owner) {}
+    FakeGraphicsPipeline(std::uint64_t owner, rhi::AttachmentFormats formats = {})
+        : FakeRhiObject(owner), formats_(std::move(formats)) {}
+    const rhi::AttachmentFormats& Formats() const override { return formats_; }
+
+private:
+    rhi::AttachmentFormats formats_;
 };
 
 class FakeBuffer : public FakeRhiObject, public sparrow::rhi::IBuffer {

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-03-add-rhi-render-targets/proposal.md)约定的颜色与深度附件。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-03-add-rhi-render-targets/proposal.md)约定的颜色与深度附件。
 
 **Architecture** 在 BeginRendering 增加 typed attachment 路径，保留 Phase 1 的颜色入口。兼容性校验使用 pipeline 的附件格式签名，颜色和深度映射到 Vulkan dynamic rendering。
 

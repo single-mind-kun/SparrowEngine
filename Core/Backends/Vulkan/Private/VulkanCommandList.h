@@ -8,8 +8,11 @@
 #include "VulkanPipeline.h"
 
 #include <memory>
+#include <optional>
 
 namespace sparrow::vulkan {
+
+class VulkanTextureContext;
 
 // Command Pool owner：持有 VkCommandPool，分配 primary command buffer。
 class VulkanCommandPool {
@@ -36,7 +39,8 @@ private:
 // 命令列表：包装一个 primary VkCommandBuffer，实现 RHI 状态机。
 class VulkanCommandList : public sparrow::rhi::ICommandList {
 public:
-    VulkanCommandList(IVulkanCommandApi& api, VkDevice device, VulkanCommandPool& pool, VkCommandBuffer buffer);
+    VulkanCommandList(IVulkanCommandApi& api, VkDevice device, VulkanCommandPool& pool, VkCommandBuffer buffer,
+        const VulkanTextureContext* textures = nullptr, std::uint32_t maxColorAttachments = 0);
     ~VulkanCommandList() override;
 
     sparrow::Result<void> Reset() override;
@@ -45,6 +49,7 @@ public:
     sparrow::rhi::CommandListState State() const override;
 
     sparrow::Result<void> BeginRendering(const sparrow::rhi::RenderingTarget& target) override;
+    Result<void> BeginRendering(const rhi::RenderingDesc& desc) override;
     sparrow::Result<void> EndRendering() override;
     sparrow::Result<void> BindPipeline(const sparrow::rhi::IGraphicsPipeline* pipeline) override;
     sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const sparrow::rhi::IBuffer* buffer, std::uint64_t offset) override;
@@ -56,12 +61,18 @@ public:
     VkCommandBuffer Handle() const { return buffer_; }
 
 private:
+    void RecordRendering(const VkRenderingInfo& info);
+
     IVulkanCommandApi& api_;
     VkDevice device_;
     VulkanCommandPool& pool_;
     VkCommandBuffer buffer_ = VK_NULL_HANDLE;
     sparrow::rhi::CommandListState state_ = sparrow::rhi::CommandListState::Initial;
     bool insideRendering_ = false;
+    const VulkanTextureContext* textures_;
+    std::uint32_t maxColorAttachments_;
+    std::optional<rhi::AttachmentFormats> activeFormats_;
+    std::optional<rhi::AttachmentFormats> boundFormats_;
 };
 
 }  // namespace sparrow::vulkan

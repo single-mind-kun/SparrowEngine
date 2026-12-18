@@ -31,6 +31,7 @@ public:
     virtual CommandListState State() const = 0;
 
     virtual sparrow::Result<void> BeginRendering(const RenderingTarget& target) = 0;
+    virtual Result<void> BeginRendering(const RenderingDesc& desc) = 0;
     virtual sparrow::Result<void> EndRendering() = 0;
     virtual sparrow::Result<void> BindPipeline(const IGraphicsPipeline* pipeline) = 0;
     virtual sparrow::Result<void> BindVertexBuffer(std::uint32_t binding, const IBuffer* buffer, std::uint64_t offset) = 0;

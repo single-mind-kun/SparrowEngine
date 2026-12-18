@@ -1,8 +1,29 @@
 #include "VulkanCommandList.h"
+#include "VulkanTexture.h"
 
+#include <algorithm>
 #include <string>
+#include <utility>
 
 namespace sparrow::vulkan {
+namespace {
+
+VkRenderingAttachmentInfo MakeAttachment(VkImageView view, VkImageLayout layout, rhi::AttachmentLoadOp load,
+    rhi::AttachmentStoreOp store) {
+    VkRenderingAttachmentInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO;
+    info.imageView = view;
+    info.imageLayout = layout;
+    switch (load) {
+        case rhi::AttachmentLoadOp::Load: info.loadOp = VK_ATTACHMENT_LOAD_OP_LOAD; break;
+        case rhi::AttachmentLoadOp::Clear: info.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR; break;
+        case rhi::AttachmentLoadOp::Discard: info.loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE; break;
+    }
+    info.storeOp = store == rhi::AttachmentStoreOp::Store ? VK_ATTACHMENT_STORE_OP_STORE : VK_ATTACHMENT_STORE_OP_DONT_CARE;
+    return info;
+}
+
+}  // namespace
 
 sparrow::Result<std::unique_ptr<VulkanCommandPool>> VulkanCommandPool::Create(IVulkanCommandApi& api, VkDevice device, std::uint32_t graphicsFamily) {
     VkCommandPoolCreateInfo info{};
@@ -29,8 +50,9 @@ VulkanCommandPool::~VulkanCommandPool() {
     }
 }
 
-VulkanCommandList::VulkanCommandList(IVulkanCommandApi& api, VkDevice device, VulkanCommandPool& pool, VkCommandBuffer buffer)
-    : api_(api), device_(device), pool_(pool), buffer_(buffer) {}
+VulkanCommandList::VulkanCommandList(IVulkanCommandApi& api, VkDevice device, VulkanCommandPool& pool, VkCommandBuffer buffer,
+    const VulkanTextureContext* textures, std::uint32_t maxColorAttachments)
+    : api_(api), device_(device), pool_(pool), buffer_(buffer), textures_(textures), maxColorAttachments_(maxColorAttachments) {}
 
 VulkanCommandList::~VulkanCommandList() {
     if (buffer_ != VK_NULL_HANDLE) {
@@ -48,6 +70,7 @@ sparrow::Result<void> VulkanCommandList::Reset() {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkResetCommandBuffer failed: " + std::to_string(result)}.WithContext("vkResetCommandBuffer");
     }
     state_ = sparrow::rhi::CommandListState::Initial;
+    boundFormats_.reset();
     return {};
 }
 
@@ -66,8 +89,8 @@ sparrow::Result<void> VulkanCommandList::Begin() {
 }
 
 sparrow::Result<void> VulkanCommandList::End() {
-    if (state_ != sparrow::rhi::CommandListState::Recording) {
-        return sparrow::Error{sparrow::ErrorCode::InvalidState, "command list is not recording"}.WithContext("VulkanCommandList::End");
+    if (state_ != sparrow::rhi::CommandListState::Recording || insideRendering_) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording or still rendering"}.WithContext("VulkanCommandList::End");
     }
     const VkResult result = api_.EndCommandBuffer(buffer_);
     if (result != VK_SUCCESS) {
@@ -111,15 +134,64 @@ sparrow::Result<void> VulkanCommandList::BeginRendering(const sparrow::rhi::Rend
     info.colorAttachmentCount = 1;
     info.pColorAttachments = &color;
 
-    api_.CmdBeginRendering(buffer_, &info);
-
-    VkViewport viewport{0.0f, 0.0f, static_cast<float>(target.extent.width), static_cast<float>(target.extent.height), 0.0f, 1.0f};
-    api_.CmdSetViewport(buffer_, 0, 1, &viewport);
-    VkRect2D scissor{0, 0, target.extent.width, target.extent.height};
-    api_.CmdSetScissor(buffer_, 0, 1, &scissor);
-
-    insideRendering_ = true;
+    RecordRendering(info);
     return {};
+}
+
+Result<void> VulkanCommandList::BeginRendering(const rhi::RenderingDesc& desc) {
+    if (state_ != rhi::CommandListState::Recording || insideRendering_) {
+        return Error{ErrorCode::InvalidState, "not recording or already rendering"}.WithContext("VulkanCommandList::BeginRendering");
+    }
+    if (desc.colors.size() > maxColorAttachments_) {
+        return Error{ErrorCode::InvalidArgument, "color attachment count exceeds the device limit"}.WithContext("BeginRendering");
+    }
+    auto formats = rhi::ValidateRenderingDesc(desc);
+    if (!formats) {
+        return formats.ErrorValue();
+    }
+
+    std::vector<VkRenderingAttachmentInfo> colors;
+    colors.reserve(desc.colors.size());
+    for (const auto& color : desc.colors) {
+        const auto* view = dynamic_cast<const VulkanTextureView*>(color.view);
+        if (view == nullptr || !view->BelongsTo(textures_)) {
+            return Error{ErrorCode::InvalidHandle, "foreign color attachment"}.WithContext("BeginRendering");
+        }
+        auto attachment = MakeAttachment(view->Handle(), VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, color.load, color.store);
+        std::copy(color.clear.begin(), color.clear.end(), attachment.clearValue.color.float32);
+        colors.push_back(attachment);
+    }
+
+    VkRenderingAttachmentInfo depth{};
+    if (desc.depth) {
+        const auto* view = dynamic_cast<const VulkanTextureView*>(desc.depth->view);
+        if (view == nullptr || !view->BelongsTo(textures_)) {
+            return Error{ErrorCode::InvalidHandle, "foreign depth attachment"}.WithContext("BeginRendering");
+        }
+        depth = MakeAttachment(view->Handle(), VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+            desc.depth->load, desc.depth->store);
+        depth.clearValue.depthStencil.depth = desc.depth->clear;
+    }
+
+    VkRenderingInfo info{};
+    info.sType = VK_STRUCTURE_TYPE_RENDERING_INFO;
+    info.renderArea = VkRect2D{0, 0, desc.extent.width, desc.extent.height};
+    info.layerCount = 1;
+    info.colorAttachmentCount = static_cast<std::uint32_t>(colors.size());
+    info.pColorAttachments = colors.data();
+    info.pDepthAttachment = desc.depth ? &depth : nullptr;
+    activeFormats_ = std::move(formats).Value();
+    RecordRendering(info);
+    return {};
+}
+
+void VulkanCommandList::RecordRendering(const VkRenderingInfo& info) {
+    api_.CmdBeginRendering(buffer_, &info);
+    const auto extent = info.renderArea.extent;
+    const VkViewport viewport{0.0f, 0.0f, static_cast<float>(extent.width), static_cast<float>(extent.height), 0.0f, 1.0f};
+    api_.CmdSetViewport(buffer_, 0, 1, &viewport);
+    api_.CmdSetScissor(buffer_, 0, 1, &info.renderArea);
+    insideRendering_ = true;
 }
 
 sparrow::Result<void> VulkanCommandList::EndRendering() {
@@ -128,6 +200,7 @@ sparrow::Result<void> VulkanCommandList::EndRendering() {
     }
     api_.CmdEndRendering(buffer_);
     insideRendering_ = false;
+    activeFormats_.reset();
     return {};
 }
 
@@ -135,7 +208,15 @@ sparrow::Result<void> VulkanCommandList::BindPipeline(const sparrow::rhi::IGraph
     if (state_ != sparrow::rhi::CommandListState::Recording) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("VulkanCommandList::BindPipeline");
     }
-    const auto* vulkanPipeline = static_cast<const VulkanPipeline*>(pipeline);
+    const auto* vulkanPipeline = dynamic_cast<const VulkanPipeline*>(pipeline);
+    if (vulkanPipeline == nullptr || vulkanPipeline->Device() != device_) {
+        return Error{ErrorCode::InvalidHandle, "foreign graphics pipeline"}.WithContext("VulkanCommandList::BindPipeline");
+    }
+    if (activeFormats_ && *activeFormats_ != pipeline->Formats()) {
+        return Error{ErrorCode::InvalidPipelineDescription, "pipeline attachment formats do not match"}
+            .WithContext("VulkanCommandList::BindPipeline");
+    }
+    boundFormats_ = pipeline->Formats();
     api_.CmdBindPipeline(buffer_, VK_PIPELINE_BIND_POINT_GRAPHICS, vulkanPipeline->Handle());
     return {};
 }
@@ -154,6 +235,10 @@ sparrow::Result<void> VulkanCommandList::BindVertexBuffer(std::uint32_t binding,
 sparrow::Result<void> VulkanCommandList::Draw(std::uint32_t vertexCount, std::uint32_t instanceCount, std::uint32_t firstVertex, std::uint32_t firstInstance) {
     if (state_ != sparrow::rhi::CommandListState::Recording || !insideRendering_) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "draw outside rendering"}.WithContext("VulkanCommandList::Draw");
+    }
+    if (activeFormats_ && (!boundFormats_ || *activeFormats_ != *boundFormats_)) {
+        return Error{ErrorCode::InvalidPipelineDescription, "draw requires a pipeline with matching attachment formats"}
+            .WithContext("VulkanCommandList::Draw");
     }
     api_.CmdDraw(buffer_, vertexCount, instanceCount, firstVertex, firstInstance);
     return {};

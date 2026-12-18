@@ -26,6 +26,12 @@ public:
         if (infos != nullptr && infos[0].pNext != nullptr) {
             const auto* rendering = static_cast<const VkPipelineRenderingCreateInfo*>(infos[0].pNext);
             colorAttachmentFormat = rendering->pColorAttachmentFormats[0];
+            depthAttachmentFormat = rendering->depthAttachmentFormat;
+            if (const auto* depth = infos[0].pDepthStencilState) {
+                depthTest = depth->depthTestEnable == VK_TRUE;
+                depthWrite = depth->depthWriteEnable == VK_TRUE;
+                depthCompare = depth->depthCompareOp;
+            }
         }
         *out = reinterpret_cast<VkPipeline>(0x3);
         return VK_SUCCESS;
@@ -33,6 +39,10 @@ public:
     void DestroyPipeline(VkDevice, VkPipeline) override {}
 
     VkFormat colorAttachmentFormat = VK_FORMAT_UNDEFINED;
+    VkFormat depthAttachmentFormat = VK_FORMAT_UNDEFINED;
+    bool depthTest = false;
+    bool depthWrite = false;
+    VkCompareOp depthCompare = VK_COMPARE_OP_NEVER;
     int destroyCalls = 0;
     std::vector<std::string> events_;
 };

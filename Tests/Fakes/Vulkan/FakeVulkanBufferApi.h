@@ -45,6 +45,7 @@ public:
     }
     void GetPhysicalDeviceProperties(VkPhysicalDevice, VkPhysicalDeviceProperties* out) override {
         out->limits.nonCoherentAtomSize = atomSize;
+        out->limits.maxColorAttachments = 8;
     }
 
     std::vector<std::byte> mappedStorage = std::vector<std::byte>(4096);

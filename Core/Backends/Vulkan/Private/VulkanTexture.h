@@ -24,6 +24,7 @@ public:
 };
 
 IVulkanTextureApi& DefaultVulkanTextureApi();
+VkFormat ToVkTextureFormat(rhi::TextureFormat format);
 
 class VulkanTextureContext;
 struct VulkanTextureStorage;
@@ -45,6 +46,7 @@ public:
     const rhi::TextureViewDesc& Description() const override { return desc_; }
     const rhi::TextureDesc& TextureDescription() const override;
     VkImageView Handle() const { return view_; }
+    bool BelongsTo(const VulkanTextureContext* owner) const;
 
 private:
     friend class VulkanTextureContext;

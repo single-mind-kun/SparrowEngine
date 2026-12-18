@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-06-add-rhi-resource-bindings/proposal.md)约定的资源绑定。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-06-add-rhi-resource-bindings/proposal.md)约定的资源绑定。
 
 **Architecture** 使用完整写入创建不可变 IResourceBindingSet。单次创建校验整批，私有 descriptor pools 按类型容量分配，以共享记录保护 set 及其资源直至 command 完成。旧空布局 draw 继续工作。
 

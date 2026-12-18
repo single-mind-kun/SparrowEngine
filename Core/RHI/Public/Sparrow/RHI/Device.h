@@ -6,6 +6,7 @@
 #include <Sparrow/RHI/BindingLayout.h>
 #include <Sparrow/RHI/GraphicsPipeline.h>
 #include <Sparrow/RHI/Queue.h>
+#include <Sparrow/RHI/ResourceBinding.h>
 #include <Sparrow/RHI/ResourceView.h>
 #include <Sparrow/RHI/Sampler.h>
 #include <Sparrow/RHI/ShaderModule.h>
@@ -37,6 +38,7 @@ public:
     virtual Result<std::unique_ptr<IResourceView>> CreateResourceView(const IBuffer& buffer, const BufferViewDesc& desc) = 0;
     virtual Result<std::unique_ptr<ISampler>> CreateSampler(const SamplerDesc& desc) = 0;
     virtual Result<std::unique_ptr<IBindingLayout>> CreateBindingLayout(const BindingLayoutDesc& desc) = 0;
+    virtual Result<std::unique_ptr<IResourceBindingSet>> CreateResourceBindingSet(const ResourceBindingSetDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IShaderModule>> CreateShaderModule(const ShaderModuleDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IGraphicsPipeline>> CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IQueue>> CreateGraphicsQueue() = 0;

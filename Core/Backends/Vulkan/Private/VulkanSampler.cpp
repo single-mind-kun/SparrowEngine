@@ -35,8 +35,34 @@ IVulkanSamplerApi& DefaultVulkanSamplerApi() {
     return api;
 }
 
-VulkanSampler::VulkanSampler(std::shared_ptr<VulkanSamplerContext> owner, const rhi::SamplerDesc& desc)
-    : owner_(std::move(owner)), desc_(desc) {}
+struct VulkanSamplerStorage {
+    VulkanSamplerStorage(std::shared_ptr<VulkanSamplerContext> owner, const rhi::SamplerDesc& desc)
+        : owner(std::move(owner)), desc(desc) {}
+
+    ~VulkanSamplerStorage() {
+        std::lock_guard<std::mutex> lock(owner->mutex_);
+        owner->liveSamplers_.erase(this);
+        DestroyNative();
+    }
+
+    void DestroyNative() {
+        if (sampler != VK_NULL_HANDLE) {
+            owner->api_.DestroySampler(owner->device_, std::exchange(sampler, VK_NULL_HANDLE));
+        }
+    }
+
+    std::shared_ptr<VulkanSamplerContext> owner;
+    rhi::SamplerDesc desc;
+    VkSampler sampler = VK_NULL_HANDLE;
+};
+
+VulkanSampler::VulkanSampler(std::shared_ptr<VulkanSamplerStorage> storage) : storage_(std::move(storage)) {}
+
+const rhi::SamplerDesc& VulkanSampler::Description() const { return storage_->desc; }
+VkSampler VulkanSampler::Handle() const { return storage_->sampler; }
+bool VulkanSampler::BelongsTo(const VulkanSamplerContext* owner) const {
+    return Handle() != VK_NULL_HANDLE && storage_->owner.get() == owner;
+}
 
 Result<std::unique_ptr<rhi::ISampler>> VulkanSampler::Create(const std::shared_ptr<VulkanSamplerContext>& owner,
     const rhi::SamplerDesc& desc) {
@@ -58,31 +84,19 @@ Result<std::unique_ptr<rhi::ISampler>> VulkanSampler::Create(const std::shared_p
     info.anisotropyEnable = desc.maxAnisotropy > 1.0f ? VK_TRUE : VK_FALSE;
     info.maxAnisotropy = desc.maxAnisotropy;
 
-    auto sampler = std::unique_ptr<VulkanSampler>(new VulkanSampler(owner, desc));
+    auto storage = std::make_shared<VulkanSamplerStorage>(owner, desc);
     VkSampler native = VK_NULL_HANDLE;
     const auto result = owner->api_.CreateSampler(owner->device_, &info, &native);
     if (result != VK_SUCCESS) {
         return Error{ErrorCode::BackendFailure, "vkCreateSampler failed: " + std::to_string(result)}
             .WithContext("vkCreateSampler");
     }
-    sampler->sampler_ = native;
+    storage->sampler = native;
     {
         std::lock_guard<std::mutex> lock(owner->mutex_);
-        owner->liveSamplers_.insert(sampler.get());
+        owner->liveSamplers_.insert(storage.get());
     }
-    return std::unique_ptr<rhi::ISampler>(std::move(sampler));
-}
-
-VulkanSampler::~VulkanSampler() {
-    std::lock_guard<std::mutex> lock(owner_->mutex_);
-    owner_->liveSamplers_.erase(this);
-    DestroyNative();
-}
-
-void VulkanSampler::DestroyNative() {
-    if (sampler_ != VK_NULL_HANDLE) {
-        owner_->api_.DestroySampler(owner_->device_, std::exchange(sampler_, VK_NULL_HANDLE));
-    }
+    return std::unique_ptr<rhi::ISampler>(new VulkanSampler(std::move(storage)));
 }
 
 void VulkanSamplerContext::Close() {

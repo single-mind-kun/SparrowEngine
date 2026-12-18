@@ -76,7 +76,7 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
         auto* vulkanCommand = const_cast<VulkanCommandList*>(static_cast<const VulkanCommandList*>(command));
         vulkanCommand->MarkPending();
         if (desc.completionFence != nullptr) {
-            static_cast<VulkanFence*>(desc.completionFence)->Associate(vulkanCommand);
+            static_cast<VulkanFence*>(desc.completionFence)->Associate(vulkanCommand->CompletionState());
         }
     }
     return {};

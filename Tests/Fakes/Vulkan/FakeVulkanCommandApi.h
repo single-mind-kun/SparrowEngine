@@ -37,6 +37,14 @@ public:
     void CmdBeginRendering(VkCommandBuffer, const VkRenderingInfo*) override { events_.push_back("BeginRendering"); }
     void CmdEndRendering(VkCommandBuffer) override { events_.push_back("EndRendering"); }
     void CmdBindPipeline(VkCommandBuffer, VkPipelineBindPoint, VkPipeline) override { events_.push_back("BindPipeline"); }
+    void CmdBindDescriptorSet(VkCommandBuffer, VkPipelineLayout, std::uint32_t, VkDescriptorSet, std::uint32_t count,
+        const std::uint32_t* offsets) override {
+        ++descriptorBinds;
+        dynamicOffsets.clear();
+        if (count != 0) {
+            dynamicOffsets.assign(offsets, offsets + count);
+        }
+    }
     void CmdBindVertexBuffers(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkBuffer*, const VkDeviceSize*) override { events_.push_back("BindVertexBuffer"); }
     void CmdDraw(VkCommandBuffer, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override { events_.push_back("Draw"); }
     void CmdSetViewport(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkViewport*) override { events_.push_back("SetViewport"); }
@@ -46,6 +54,8 @@ public:
     VkResult waitResult = VK_SUCCESS;
     VkResult submitResult = VK_SUCCESS;
     int allocateCalls = 0;
+    int descriptorBinds = 0;
+    std::vector<std::uint32_t> dynamicOffsets;
     std::vector<std::string> events_;
 };
 

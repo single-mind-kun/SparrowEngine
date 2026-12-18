@@ -39,25 +39,27 @@ public:
 class FakeResourceView final : public FakeRhiObject, public rhi::IResourceView {
 public:
     FakeResourceView(std::uint64_t owner, rhi::ResourceViewType type, std::shared_ptr<const void> storage,
-        std::optional<rhi::BufferViewDesc> range = std::nullopt)
-        : FakeRhiObject(owner), type_(type), storage_(std::move(storage)), range_(range) {}
+        std::optional<rhi::BufferViewDesc> range = std::nullopt, std::uint64_t bufferSize = 0)
+        : FakeRhiObject(owner), type_(type), storage_(std::move(storage)), range_(range), bufferSize_(bufferSize) {}
 
     rhi::ResourceViewType Type() const override { return type_; }
     std::optional<rhi::BufferViewDesc> BufferRange() const override { return range_; }
+    std::shared_ptr<const void> RetainStorage() const { return storage_; }
+    std::uint64_t BufferSize() const { return bufferSize_; }
 
 private:
     rhi::ResourceViewType type_;
     std::shared_ptr<const void> storage_;
     std::optional<rhi::BufferViewDesc> range_;
+    std::uint64_t bufferSize_;
 };
 
-class FakeSampler final : public rhi::ISampler {
+class FakeSampler final : public FakeRhiObject, public rhi::ISampler {
 public:
-    explicit FakeSampler(const rhi::SamplerDesc& desc) : desc_(desc) {}
-    const rhi::SamplerDesc& Description() const override { return desc_; }
-
-private:
-    rhi::SamplerDesc desc_;
+    FakeSampler(std::uint64_t owner, const rhi::SamplerDesc& desc)
+        : FakeRhiObject(owner), storage(std::make_shared<const rhi::SamplerDesc>(desc)) {}
+    const rhi::SamplerDesc& Description() const override { return *storage; }
+    const std::shared_ptr<const rhi::SamplerDesc> storage;
 };
 
 class FakeBindingLayout final : public FakeRhiObject, public rhi::IBindingLayout {
@@ -125,14 +127,14 @@ Result<std::unique_ptr<rhi::IResourceView>> FakeDevice::CreateResourceView(
         return result.ErrorValue();
     }
     return std::unique_ptr<rhi::IResourceView>(
-        std::make_unique<FakeResourceView>(ownerId_, desc.type, owned->RetainStorage(), desc));
+        std::make_unique<FakeResourceView>(ownerId_, desc.type, owned->RetainStorage(), desc, buffer.Size()));
 }
 
 Result<std::unique_ptr<rhi::ISampler>> FakeDevice::CreateSampler(const rhi::SamplerDesc& desc) {
     if (auto validation = rhi::ValidateSamplerDesc(desc, samplerAnisotropyLimit_ > 1.0f, samplerAnisotropyLimit_); !validation) {
         return validation.ErrorValue();
     }
-    return std::unique_ptr<rhi::ISampler>(std::make_unique<FakeSampler>(desc));
+    return std::unique_ptr<rhi::ISampler>(std::make_unique<FakeSampler>(ownerId_, desc));
 }
 
 Result<std::unique_ptr<rhi::IBindingLayout>> FakeDevice::CreateBindingLayout(const rhi::BindingLayoutDesc& desc) {
@@ -141,6 +143,38 @@ Result<std::unique_ptr<rhi::IBindingLayout>> FakeDevice::CreateBindingLayout(con
         return normalized.ErrorValue();
     }
     return std::unique_ptr<rhi::IBindingLayout>(std::make_unique<FakeBindingLayout>(ownerId_, std::move(normalized).Value()));
+}
+
+Result<std::unique_ptr<rhi::IResourceBindingSet>> FakeDevice::CreateResourceBindingSet(const rhi::ResourceBindingSetDesc& desc) {
+    const auto* layout = dynamic_cast<const FakeBindingLayout*>(desc.layout);
+    if (layout == nullptr || layout->OwnerId() != ownerId_) {
+        return Error{ErrorCode::InvalidHandle, "foreign binding layout"}.WithContext("CreateResourceBindingSet");
+    }
+    auto writes = rhi::NormalizeResourceWrites(desc);
+    if (!writes) {
+        return writes.ErrorValue();
+    }
+    auto storage = std::make_shared<FakeBindingSetStorage>();
+    storage->layout = layout->storage;
+    for (const auto& write : writes.Value()) {
+        if (write.sampler != nullptr) {
+            const auto* sampler = dynamic_cast<const FakeSampler*>(write.sampler);
+            if (sampler == nullptr || sampler->OwnerId() != ownerId_) {
+                return Error{ErrorCode::InvalidHandle, "foreign sampler"}.WithContext("CreateResourceBindingSet");
+            }
+            storage->resources.push_back(sampler->storage);
+            continue;
+        }
+        const auto* resource = dynamic_cast<const FakeResourceView*>(write.resource);
+        if (resource == nullptr || resource->OwnerId() != ownerId_) {
+            return Error{ErrorCode::InvalidHandle, "foreign resource view"}.WithContext("CreateResourceBindingSet");
+        }
+        storage->resources.push_back(resource->RetainStorage());
+        if (rhi::FindBindingSlot(*storage->layout, write.binding)->dynamicOffset) {
+            storage->dynamicBindings.push_back({*resource->BufferRange(), resource->BufferSize(), 1});
+        }
+    }
+    return std::unique_ptr<rhi::IResourceBindingSet>(std::make_unique<FakeResourceBindingSet>(ownerId_, std::move(storage)));
 }
 
 Result<std::unique_ptr<rhi::IGraphicsPipeline>> FakeDevice::CreateGraphicsPipeline(const rhi::GraphicsPipelineDesc& desc) {

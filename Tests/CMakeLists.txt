@@ -573,6 +573,33 @@ sparrow_enable_warnings(sparrow_phase2_binding_layouts)
 add_test(NAME rhi.binding-layouts COMMAND sparrow_phase2_binding_layouts)
 set_tests_properties(rhi.binding-layouts PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_resource_bindings
+    RHI/ResourceBindingsTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_resource_bindings PRIVATE cxx_std_17)
+target_include_directories(sparrow_phase2_resource_bindings PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_phase2_resource_bindings PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_phase2_resource_bindings)
+add_test(NAME rhi.resource-bindings COMMAND sparrow_phase2_resource_bindings)
+set_tests_properties(rhi.resource-bindings PROPERTIES LABELS "unit;contract")
+
+set(descriptor_smoke_vert "${CMAKE_CURRENT_BINARY_DIR}/DescriptorDraw.vert.spv")
+set(descriptor_smoke_frag "${CMAKE_CURRENT_BINARY_DIR}/DescriptorDraw.frag.spv")
+sparrow_compile_shader("${CMAKE_CURRENT_SOURCE_DIR}/Shaders/DescriptorDraw.vert" vert "${descriptor_smoke_vert}")
+sparrow_compile_shader("${CMAKE_CURRENT_SOURCE_DIR}/Shaders/DescriptorDraw.frag" frag "${descriptor_smoke_frag}")
+add_custom_target(sparrow_descriptor_smoke_shaders DEPENDS "${descriptor_smoke_vert}" "${descriptor_smoke_frag}")
+add_executable(sparrow_vulkan_descriptor_draw_smoke Backends/Vulkan/DescriptorDrawSmoke.cpp)
+target_compile_features(sparrow_vulkan_descriptor_draw_smoke PRIVATE cxx_std_17)
+target_include_directories(sparrow_vulkan_descriptor_draw_smoke PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_vulkan_descriptor_draw_smoke PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_vulkan_descriptor_draw_smoke)
+add_dependencies(sparrow_vulkan_descriptor_draw_smoke sparrow_descriptor_smoke_shaders)
+add_test(NAME vulkan.descriptor-draw-smoke COMMAND sparrow_vulkan_descriptor_draw_smoke
+    "${descriptor_smoke_vert}" "${descriptor_smoke_frag}")
+set_tests_properties(vulkan.descriptor-draw-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+
 add_executable(sparrow_vulkan_offscreen_render_smoke
     Backends/Vulkan/OffscreenRenderSmoke.cpp
 )

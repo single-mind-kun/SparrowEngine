@@ -96,7 +96,7 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IDevice>> VulkanBackend::CreateDev
         return plan.ErrorValue();
     }
     queuePlan_ = plan.Value();
-    auto device = VulkanDevice::Create(*deviceApi_, *commandApi_, *bufferApi_, *pipelineApi_, *selected, queuePlan_);
+    auto device = VulkanDevice::Create(InstanceHandle(), *deviceApi_, *commandApi_, *bufferApi_, *pipelineApi_, *selected, queuePlan_);
     if (!device) {
         return device.ErrorValue();
     }

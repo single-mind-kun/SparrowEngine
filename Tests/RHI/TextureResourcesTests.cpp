@@ -72,7 +72,7 @@ struct DeviceFixture {
         sparrow::vulkan::QueuePlan plan;
         plan.uniqueFamilies = {0};
         return sparrow::vulkan::VulkanDevice::Create(
-            deviceApi, commandApi, bufferApi, pipelineApi, adapter, plan, textureApi).Value();
+            VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, adapter, plan, textureApi).Value();
     }
 };
 

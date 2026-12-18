@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-07-add-gpu-memory-allocator/proposal.md)约定的GPU 内存分配。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-07-add-gpu-memory-allocator/proposal.md)约定的GPU 内存分配。
 
 **Architecture** 在 Vulkan backend 私有集成固定版本 VMA，静态编入一次并随包携带许可证。共享 device allocation context 保护销毁次序。Fake 通过注入失败验证契约，RHI 保留明确的访问模式。
 

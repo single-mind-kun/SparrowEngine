@@ -13,6 +13,7 @@ add_library(sparrow_backend_vulkan STATIC
     Private/VulkanCommandList.cpp
     Private/VulkanSynchronization.cpp
     Private/VulkanBuffer.cpp
+    Private/VulkanAllocator.cpp
     Private/VulkanBindingLayout.cpp
     Private/VulkanResourceBinding.cpp
     Private/VulkanTexture.cpp
@@ -33,6 +34,8 @@ target_include_directories(sparrow_backend_vulkan
 )
 
 find_package(Vulkan REQUIRED)
+target_include_directories(sparrow_backend_vulkan SYSTEM PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/External/VulkanMemoryAllocator")
 
 target_link_libraries(sparrow_backend_vulkan
     PUBLIC
@@ -50,3 +53,4 @@ sparrow_enable_warnings(sparrow_backend_vulkan)
 install(TARGETS sparrow_backend_vulkan
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
 install(DIRECTORY Public/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES External/VulkanMemoryAllocator/LICENSE.txt DESTINATION licenses/vma)

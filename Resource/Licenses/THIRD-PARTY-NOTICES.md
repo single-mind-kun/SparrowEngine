@@ -1,6 +1,6 @@
 # 第三方依赖声明 (Third-Party Notices)
 
-SparrowEngine MVP (Phase 1) 随发行包附带以下第三方组件的版权与许可证信息。
+SparrowEngine 随发行包附带以下第三方组件的版权与许可证信息。
 本包不重新分发 Vulkan 运行时或 Khronos 组件；Vulkan loader/驱动由用户机器的 Vulkan SDK 或显卡驱动提供。
 
 ## GLFW
@@ -29,3 +29,9 @@ SparrowEngine MVP (Phase 1) 随发行包附带以下第三方组件的版权与�
 - 用途：图形后端（`Core/Backends/Vulkan`）与运行时加载。
 - 分发方式：不重新分发。构建期使用 Vulkan SDK 的 `Vulkan::Vulkan`；运行期由用户环境提供 loader 与驱动。
 - 许可证：Apache License 2.0（Khronos Group）。
+
+## Vulkan Memory Allocator
+
+- 用途为 Vulkan Buffer 与 Texture 分配。实现编译到 `sparrow_backend_vulkan`。
+- 固定上游版本为 [GPUOpen VMA 3.3.0](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/releases/tag/v3.3.0)，提交 `1d8f600fd424278486eade7ed3e877c99f0846b1`。
+- 源码位于 `Core/Backends/Vulkan/External/VulkanMemoryAllocator`，安装包附带 MIT 许可证 `licenses/vma/LICENSE.txt`。

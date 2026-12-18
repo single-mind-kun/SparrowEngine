@@ -83,7 +83,7 @@ int main() {
     if (!plan) {
         return 2;
     }
-    auto device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), plan.Value());
+    auto device = sparrow::vulkan::VulkanDevice::Create(backend.Value()->InstanceHandle(), deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), plan.Value());
     if (!device) {
         return 2;
     }

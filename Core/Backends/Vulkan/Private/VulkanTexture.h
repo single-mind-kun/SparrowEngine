@@ -1,6 +1,6 @@
 #pragma once
 
-#include "VulkanBufferApi.h"
+#include "VulkanAllocator.h"
 
 #include <Sparrow/RHI/Texture.h>
 
@@ -58,8 +58,7 @@ private:
 
 class VulkanTextureContext {
 public:
-    VulkanTextureContext(IVulkanTextureApi& api, IVulkanBufferApi& memoryApi, VkDevice device,
-        VkPhysicalDevice physicalDevice, const VkPhysicalDeviceMemoryProperties& memoryProperties);
+    VulkanTextureContext(IVulkanTextureApi& api, IVulkanAllocator& allocator, VkDevice device, VkPhysicalDevice physicalDevice);
 
     Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const std::shared_ptr<VulkanTextureContext>& owner,
         const rhi::TextureDesc& desc);
@@ -73,10 +72,9 @@ private:
     friend struct VulkanTextureViewStorage;
 
     IVulkanTextureApi& api_;
-    IVulkanBufferApi& memoryApi_;
+    IVulkanAllocator& allocator_;
     VkDevice device_;
     VkPhysicalDevice physicalDevice_;
-    VkPhysicalDeviceMemoryProperties memoryProperties_;
     std::mutex mutex_;
     std::unordered_set<VulkanTextureStorage*> textures_;
     std::unordered_set<VulkanTextureViewStorage*> views_;

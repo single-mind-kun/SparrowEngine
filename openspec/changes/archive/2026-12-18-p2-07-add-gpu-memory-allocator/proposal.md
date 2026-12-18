@@ -23,4 +23,4 @@
 ## Impact
 
 - 直接前置为 P2.C01、P2.C04，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Buffer.h`、`Core/Backends/Vulkan/Private/VulkanAllocator.cpp`、`Core/Backends/Vulkan/CMakeLists.txt`、`Resource/Licenses/THIRD-PARTY-NOTICES.md`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-07-add-gpu-memory-allocator.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/Buffer.h`、`Core/Backends/Vulkan/Private/VulkanAllocator.cpp`、`Core/Backends/Vulkan/CMakeLists.txt`、`Resource/Licenses/THIRD-PARTY-NOTICES.md`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-07-add-gpu-memory-allocator.md)。

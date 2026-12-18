@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PhysicalDeviceInfo.h"
+#include "VulkanAllocator.h"
 
 #define NOMINMAX
 #define VK_USE_PLATFORM_WIN32_KHR
@@ -10,6 +11,8 @@
 #include <vector>
 
 namespace sparrow::vulkan {
+
+class IVulkanTextureApi;
 
 // 可注入的 Vulkan device 级调用面：把真实 loader 与单元测试 Fake 解耦。
 class IVulkanDeviceApi {
@@ -23,6 +26,8 @@ public:
     virtual void GetDeviceQueue(VkDevice device, std::uint32_t familyIndex, std::uint32_t queueIndex, VkQueue* out) = 0;
     virtual VkResult QueueWaitIdle(VkQueue queue) = 0;
     virtual VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) = 0;
+    virtual Result<std::unique_ptr<IVulkanAllocator>> CreateAllocator(VkInstance instance, VkPhysicalDevice physicalDevice,
+        VkDevice device, IVulkanBufferApi& bufferApi, IVulkanTextureApi& textureApi) = 0;
 };
 
 // 真实 Vulkan loader：stableId 即枚举序号，CreateDevice 按序号解析 VkPhysicalDevice。
@@ -67,6 +72,11 @@ public:
 
     VkPhysicalDevice PhysicalDeviceHandle(std::uint32_t stableId) override {
         return stableId < physicalDevices_.size() ? physicalDevices_[stableId] : VK_NULL_HANDLE;
+    }
+
+    Result<std::unique_ptr<IVulkanAllocator>> CreateAllocator(VkInstance instance, VkPhysicalDevice physicalDevice,
+        VkDevice device, IVulkanBufferApi&, IVulkanTextureApi&) override {
+        return CreateVulkanAllocator(instance, physicalDevice, device);
     }
 
 private:

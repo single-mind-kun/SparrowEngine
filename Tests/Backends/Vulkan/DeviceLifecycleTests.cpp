@@ -50,7 +50,7 @@ SP_TEST(device_enables_swapchain_and_dynamic_rendering) {
     sparrow::test::FakeVulkanCommandApi commandApi;
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
-    auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan());
+    auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan());
     SP_CHECK(d && api.enabledExtensions == std::vector<std::string>{VK_KHR_SWAPCHAIN_EXTENSION_NAME});
     SP_CHECK(api.dynamicRenderingEnabled);
 }
@@ -61,7 +61,7 @@ SP_TEST(device_failure_keeps_vk_result_context) {
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     api.createResult = VK_ERROR_INITIALIZATION_FAILED;
-    auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan());
+    auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan());
     SP_CHECK(!d && d.ErrorValue().context.find("vkCreateDevice") != std::string::npos);
 }
 
@@ -71,7 +71,7 @@ SP_TEST(device_wait_idle_then_destroy) {
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     {
-        auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
+        auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
         SP_CHECK(d);
     }
     SP_CHECK(api.events_ == std::vector<std::string>{"WaitIdle", "DestroyDevice"});
@@ -84,7 +84,7 @@ SP_TEST(queue_wait_idle_after_device_destroy_is_invalid_state) {
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
     std::unique_ptr<sparrow::vulkan::VulkanQueue> queue;
     {
-        auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
+        auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
         queue = d->CreateVulkanGraphicsQueue();
     }
     auto result = queue->WaitIdle();
@@ -96,7 +96,7 @@ SP_TEST(queue_wait_idle_succeeds_while_device_alive) {
     sparrow::test::FakeVulkanCommandApi commandApi;
     sparrow::test::FakeVulkanBufferApi bufferApi;
     sparrow::test::FakeVulkanPipelineApi pipelineApi;
-    auto d = sparrow::vulkan::VulkanDevice::Create(api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
+    auto d = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, api, commandApi, bufferApi, pipelineApi, CapableGpu(), SharedQueuePlan()).Value();
     auto queue = d->CreateVulkanGraphicsQueue();
     SP_CHECK(queue->WaitIdle());
 }

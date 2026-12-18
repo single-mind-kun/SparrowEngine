@@ -32,7 +32,7 @@ struct DeviceFixture {
         const sparrow::vulkan::PhysicalDeviceInfo adapter;
         sparrow::vulkan::QueuePlan queues;
         queues.uniqueFamilies = {0};
-        return sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, adapter, queues).Value();
+        return sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, adapter, queues).Value();
     }
 };
 

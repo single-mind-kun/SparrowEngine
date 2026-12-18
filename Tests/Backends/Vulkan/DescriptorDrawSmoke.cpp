@@ -176,7 +176,7 @@ int main(int argc, char** argv) {
     if (!selected) { return 2; }
     auto queues = PlanQueues(selected.Value().queueFamilies);
     if (!queues) { return 2; }
-    auto device = VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), queues.Value());
+    auto device = VulkanDevice::Create(backend.Value()->InstanceHandle(), deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), queues.Value());
     if (!device) { return 2; }
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(deviceApi.PhysicalDeviceHandle(selected.Value().stableId), &properties);

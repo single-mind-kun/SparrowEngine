@@ -132,7 +132,7 @@ int main() {
     if (!selected) { return 2; }
     auto queues = PlanQueues(selected.Value().queueFamilies);
     if (!queues) { return 2; }
-    auto device = VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), queues.Value());
+    auto device = VulkanDevice::Create(backend.Value()->InstanceHandle(), deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), queues.Value());
     if (!device) { return 2; }
     if (auto result = RenderOffscreen(*device.Value()); !result) {
         std::fprintf(stderr, "%s: %s\n", result.ErrorValue().context.c_str(), result.ErrorValue().message.c_str());

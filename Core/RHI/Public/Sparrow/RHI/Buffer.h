@@ -25,9 +25,10 @@ inline BufferUsage operator&(BufferUsage a, BufferUsage b) {
     return static_cast<BufferUsage>(static_cast<std::uint32_t>(a) & static_cast<std::uint32_t>(b));
 }
 
-// MVP 内存访问模式。
+// CPU 可写与 GPU 专用内存访问模式。
 enum class MemoryAccess {
     CpuToGpu,
+    GpuOnly,
 };
 
 struct BufferDesc {
@@ -62,7 +63,7 @@ inline sparrow::Result<void> ValidateBufferDesc(const BufferDesc& desc) {
     if (desc.usage == BufferUsage::None || (desc.usage & supported) != desc.usage) {
         return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "invalid buffer usage"}.WithContext("ValidateBufferDesc");
     }
-    if (desc.access != MemoryAccess::CpuToGpu) {
+    if (desc.access != MemoryAccess::CpuToGpu && desc.access != MemoryAccess::GpuOnly) {
         return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "unsupported memory access"}.WithContext("ValidateBufferDesc");
     }
     return {};

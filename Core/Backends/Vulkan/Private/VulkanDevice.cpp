@@ -13,7 +13,8 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     IVulkanPipelineApi& pipelineApi,
     const PhysicalDeviceInfo& info,
     const QueuePlan& plan,
-    IVulkanTextureApi& textureApi) {
+    IVulkanTextureApi& textureApi,
+    IVulkanSamplerApi& samplerApi) {
     std::vector<VkDeviceQueueCreateInfo> queueCreateInfos;
     queueCreateInfos.reserve(plan.uniqueFamilies.size());
     const float priority = 1.0f;
@@ -32,6 +33,9 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
 
     const char* enabledExtensions[] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
+    VkPhysicalDeviceFeatures enabledFeatures{};
+    enabledFeatures.samplerAnisotropy = info.samplerAnisotropy ? VK_TRUE : VK_FALSE;
+
     VkDeviceCreateInfo createInfo{};
     createInfo.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
     createInfo.pNext = &dynamicRendering;
@@ -39,6 +43,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     createInfo.pQueueCreateInfos = queueCreateInfos.data();
     createInfo.enabledExtensionCount = 1;
     createInfo.ppEnabledExtensionNames = enabledExtensions;
+    createInfo.pEnabledFeatures = &enabledFeatures;
 
     VkDevice device = VK_NULL_HANDLE;
     const VkResult result = api.CreateDevice(info.stableId, &createInfo, &device);
@@ -64,6 +69,8 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     bufferApi.GetPhysicalDeviceMemoryProperties(owner->physicalDevice_, &owner->memoryProperties_);
     owner->textures_ = std::make_shared<VulkanTextureContext>(
         textureApi, bufferApi, device, owner->physicalDevice_, owner->memoryProperties_);
+    owner->samplers_ = std::make_shared<VulkanSamplerContext>(
+        samplerApi, device, info.samplerAnisotropy, info.maxSamplerAnisotropy);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
@@ -88,6 +95,9 @@ VulkanDevice::~VulkanDevice() {
         commandPool_.reset();
         if (textures_) {
             textures_->Close();
+        }
+        if (samplers_) {
+            samplers_->Close();
         }
         api_.DestroyDevice(device_);
         device_ = VK_NULL_HANDLE;
@@ -164,6 +174,10 @@ Result<std::unique_ptr<rhi::ITexture>> VulkanDevice::CreateTexture(const rhi::Te
 Result<std::unique_ptr<rhi::ITextureView>> VulkanDevice::CreateTextureView(
     const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) {
     return textures_->CreateView(texture, desc);
+}
+
+Result<std::unique_ptr<rhi::ISampler>> VulkanDevice::CreateSampler(const rhi::SamplerDesc& desc) {
+    return VulkanSampler::Create(samplers_, desc);
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> VulkanDevice::CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) {

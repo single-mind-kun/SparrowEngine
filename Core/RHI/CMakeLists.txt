@@ -1,5 +1,6 @@
 add_library(sparrow_rhi STATIC
     Private/BackendRegistry.cpp
+    Private/Sampler.cpp
     Private/Texture.cpp
 )
 add_library(sparrow::rhi ALIAS sparrow_rhi)

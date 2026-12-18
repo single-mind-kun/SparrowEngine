@@ -31,6 +31,15 @@ private:
     rhi::TextureViewDesc desc_;
 };
 
+class FakeSampler final : public rhi::ISampler {
+public:
+    explicit FakeSampler(const rhi::SamplerDesc& desc) : desc_(desc) {}
+    const rhi::SamplerDesc& Description() const override { return desc_; }
+
+private:
+    rhi::SamplerDesc desc_;
+};
+
 }  // namespace
 
 FakeDevice::FakeDevice() : ownerId_(NextOwnerId()) {}
@@ -61,6 +70,13 @@ Result<std::unique_ptr<rhi::ITextureView>> FakeDevice::CreateTextureView(
         return validation.ErrorValue();
     }
     return std::unique_ptr<rhi::ITextureView>(std::make_unique<FakeTextureView>(owned->storage, desc));
+}
+
+Result<std::unique_ptr<rhi::ISampler>> FakeDevice::CreateSampler(const rhi::SamplerDesc& desc) {
+    if (auto validation = rhi::ValidateSamplerDesc(desc, samplerAnisotropyLimit_ > 1.0f, samplerAnisotropyLimit_); !validation) {
+        return validation.ErrorValue();
+    }
+    return std::unique_ptr<rhi::ISampler>(std::make_unique<FakeSampler>(desc));
 }
 
 }  // namespace sparrow::test

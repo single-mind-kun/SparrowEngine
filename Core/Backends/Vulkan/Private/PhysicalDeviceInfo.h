@@ -27,6 +27,8 @@ struct PhysicalDeviceInfo {
     sparrow::rhi::DeviceType type = sparrow::rhi::DeviceType::Other;
     std::uint64_t localMemoryBytes = 0;
     int optionalFeatureCount = 0;
+    bool samplerAnisotropy = false;
+    float maxSamplerAnisotropy = 1.0f;
 };
 
 }  // namespace sparrow::vulkan

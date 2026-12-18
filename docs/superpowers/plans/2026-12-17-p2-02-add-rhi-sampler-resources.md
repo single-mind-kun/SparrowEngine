@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-02-add-rhi-sampler-resources/proposal.md)约定的采样器。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-02-add-rhi-sampler-resources/proposal.md)约定的采样器。
 
 **Architecture** Sampler 与纹理解耦。各后端共用描述符校验，Vulkan 在设备创建时选择性启用各向异性并检查限制，能力不够的适配器继续支持普通采样。
 

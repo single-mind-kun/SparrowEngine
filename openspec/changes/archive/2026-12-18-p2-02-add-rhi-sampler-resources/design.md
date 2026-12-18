@@ -31,4 +31,4 @@ Sampler 与纹理解耦。各后端共用描述符校验，Vulkan 在设备创�
 
 ## Validation
 
-`ctest --preset windows-msvc-debug -R "^rhi\.sampler-resources$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../docs/testing/phase-2-verification.md)。
+`ctest --preset windows-msvc-debug -R "^rhi\.sampler-resources$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../../docs/testing/phase-2-verification.md)。

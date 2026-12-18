@@ -525,6 +525,18 @@ sparrow_enable_warnings(sparrow_phase2_texture_resources)
 add_test(NAME rhi.texture-resources COMMAND sparrow_phase2_texture_resources)
 set_tests_properties(rhi.texture-resources PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_sampler_resources
+    RHI/SamplerResourcesTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_sampler_resources PRIVATE cxx_std_17)
+target_include_directories(sparrow_phase2_sampler_resources PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_phase2_sampler_resources PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_phase2_sampler_resources)
+add_test(NAME rhi.sampler-resources COMMAND sparrow_phase2_sampler_resources)
+set_tests_properties(rhi.sampler-resources PROPERTIES LABELS "unit;contract")
+
 add_executable(sparrow_vulkan_buffer_tests
     Backends/Vulkan/VulkanBufferTests.cpp
     TestSupport/TestMain.cpp

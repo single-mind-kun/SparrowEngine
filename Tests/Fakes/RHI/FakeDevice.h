@@ -49,6 +49,9 @@ public:
         return std::unique_ptr<sparrow::rhi::IBuffer>(new FakeBuffer(ownerId_, desc));
     }
 
+    Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const rhi::TextureDesc& desc) override;
+    Result<std::unique_ptr<rhi::ITextureView>> CreateTextureView(const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) override;
+
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override {
         auto validation = sparrow::rhi::ValidateShaderModule(desc);
         if (!validation) {

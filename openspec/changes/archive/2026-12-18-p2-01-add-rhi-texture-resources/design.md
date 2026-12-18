@@ -31,4 +31,4 @@ Phase 1 的 `Device.h` 目前仅提供 Buffer factory；`Swapchain.h` 已提供�
 
 ## Validation
 
-`ctest --preset windows-msvc-debug -R "^rhi\.texture-resources$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../docs/testing/phase-2-verification.md)。
+`ctest --preset windows-msvc-debug -R "^rhi\.texture-resources$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../../docs/testing/phase-2-verification.md)。

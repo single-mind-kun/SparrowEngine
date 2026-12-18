@@ -19,7 +19,7 @@ cmake --build --preset windows-msvc-debug
 | Phase | 状态 | 交付重点与阅读入口 |
 |---|---|---|
 | 1 · Rendering MVP | 已完成 | Windows Debug/Release、GLFW 窗口、Vulkan 三角形、resize 和安装包。[实现导读](docs/guides/phase-1-implementation-handoff-guide.md) · [验收](docs/testing/phase-1-verification.md) |
-| 2 · Production RHI | 需求已拆解 | Texture、Sampler、附件与绑定、GPU 内存与上传、同步和帧回收、Pipeline Cache、反射、诊断和契约测试。[执行顺序与各 change](docs/roadmap/phase-2-production-rhi-plan.md) · [验证](docs/testing/phase-2-verification.md) |
+| 2 · Production RHI | 实施中 | Texture、Sampler、附件与绑定、GPU 内存与上传、同步和帧回收、Pipeline Cache、反射、诊断和契约测试。[执行顺序与各 change](docs/roadmap/phase-2-production-rhi-plan.md) · [验证](docs/testing/phase-2-verification.md) |
 | 3 · Resource Pipeline | 路线图 | Asset ID、Cooker、资源加载、打包和热更新 |
 | 4 · Modern Renderer | 路线图 | 场景、材质、PBR、光照、阴影和后处理 |
 | 5 · Render Graph 与性能架构 | 路线图 | 图编译、资源生命周期、自动 barrier 与并行提交 |

@@ -37,7 +37,7 @@ struct Fixture {
         plan.graphicsFamily = 0;
         plan.presentFamily = 0;
         plan.uniqueFamilies = {0};
-        device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, info, plan).Value();
+        device = sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, info, plan).Value();
     }
 };
 

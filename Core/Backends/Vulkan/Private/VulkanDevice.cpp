@@ -8,6 +8,7 @@
 namespace sparrow::vulkan {
 
 sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
+    VkInstance instance,
     IVulkanDeviceApi& api,
     IVulkanCommandApi& commandApi,
     IVulkanBufferApi& bufferApi,
@@ -59,7 +60,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     api.GetDeviceQueue(device, plan.graphicsFamily, 0, &graphicsQueue);
     api.GetDeviceQueue(device, plan.presentFamily, 0, &presentQueue);
 
-    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, bufferApi, pipelineApi, device, graphicsQueue, presentQueue));
+    auto owner = std::unique_ptr<VulkanDevice>(new VulkanDevice(api, commandApi, pipelineApi, device, graphicsQueue, presentQueue));
 
     auto commandPool = VulkanCommandPool::Create(commandApi, device, plan.graphicsFamily);
     if (!commandPool) {
@@ -68,17 +69,20 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     owner->commandPool_ = std::move(commandPool).Value();
 
     owner->physicalDevice_ = api.PhysicalDeviceHandle(info.stableId);
-    bufferApi.GetPhysicalDeviceMemoryProperties(owner->physicalDevice_, &owner->memoryProperties_);
+    auto allocator = api.CreateAllocator(instance, owner->physicalDevice_, device, bufferApi, textureApi);
+    if (!allocator) {
+        return allocator.ErrorValue();
+    }
+    owner->allocator_ = std::move(allocator).Value();
     owner->textures_ = std::make_shared<VulkanTextureContext>(
-        textureApi, bufferApi, device, owner->physicalDevice_, owner->memoryProperties_);
-    owner->buffers_ = std::make_shared<VulkanBufferContext>();
+        textureApi, *owner->allocator_, device, owner->physicalDevice_);
+    owner->buffers_ = std::make_shared<VulkanBufferContext>(*owner->allocator_);
     owner->samplers_ = std::make_shared<VulkanSamplerContext>(
         samplerApi, device, info.samplerAnisotropy, info.maxSamplerAnisotropy);
     owner->bindingLayouts_ = std::make_shared<VulkanBindingLayoutContext>(pipelineApi, device);
     owner->descriptors_ = std::make_shared<VulkanDescriptorContext>(descriptorApi, device);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
-    owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
     owner->maxColorAttachments_ = properties.limits.maxColorAttachments;
     owner->constantViewLimits_ = {properties.limits.minUniformBufferOffsetAlignment, properties.limits.maxUniformBufferRange};
     owner->storageViewLimits_ = {properties.limits.minStorageBufferOffsetAlignment, properties.limits.maxStorageBufferRange};
@@ -88,10 +92,10 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     return owner;
 }
 
-VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, IVulkanPipelineApi& pipelineApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
+VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanPipelineApi& pipelineApi,
+    VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue)
     : api_(api),
       commandApi_(commandApi),
-      bufferApi_(bufferApi),
       pipelineApi_(pipelineApi),
       device_(device),
       graphicsQueue_(graphicsQueue),
@@ -100,8 +104,8 @@ VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi,
 
 VulkanDevice::~VulkanDevice() {
     if (device_ != VK_NULL_HANDLE) {
-        api_.DeviceWaitIdle(device_);
         alive_->store(false);
+        api_.DeviceWaitIdle(device_);
         commandPool_.reset();
         if (descriptors_) {
             descriptors_->Close();
@@ -112,6 +116,7 @@ VulkanDevice::~VulkanDevice() {
         if (buffers_) {
             buffers_->Close();
         }
+        allocator_.reset();
         if (samplers_) {
             samplers_->Close();
         }
@@ -180,7 +185,7 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> VulkanDevice::CreateBuff
     if (!validation) {
         return validation.ErrorValue();
     }
-    auto buffer = VulkanBuffer::Create(bufferApi_, device_, memoryProperties_, nonCoherentAtomSize_, desc, buffers_);
+    auto buffer = VulkanBuffer::Create(desc, buffers_);
     if (!buffer) {
         return buffer.ErrorValue();
     }

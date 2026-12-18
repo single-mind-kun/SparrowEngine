@@ -53,7 +53,7 @@ struct Fixture {
         bufferApi.constantBufferAlignment = 256;
         QueuePlan plan;
         plan.uniqueFamilies = {0};
-        return VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, {}, plan,
+        return VulkanDevice::Create(VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, {}, plan,
             DefaultVulkanTextureApi(), DefaultVulkanSamplerApi(), descriptorApi).Value();
     }
 };

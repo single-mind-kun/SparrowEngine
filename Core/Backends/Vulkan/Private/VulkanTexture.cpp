@@ -1,10 +1,7 @@
 #include "VulkanTexture.h"
 
-#include "VulkanBuffer.h"
-
 #include <string>
 #include <utility>
-#include <vector>
 
 namespace sparrow::vulkan {
 namespace {
@@ -108,24 +105,20 @@ struct VulkanTextureStorage {
     }
 
     void DestroyNative() {
-        if (image != VK_NULL_HANDLE) {
-            owner->api_.DestroyImage(owner->device_, std::exchange(image, VK_NULL_HANDLE));
-        }
-        if (memory != VK_NULL_HANDLE) {
-            owner->memoryApi_.FreeMemory(owner->device_, std::exchange(memory, VK_NULL_HANDLE));
+        if (native.resource != VK_NULL_HANDLE) {
+            owner->allocator_.DestroyImage(std::exchange(native, {}));
         }
     }
 
     std::shared_ptr<VulkanTextureContext> owner;
     rhi::TextureDesc desc;
-    VkImage image = VK_NULL_HANDLE;
-    VkDeviceMemory memory = VK_NULL_HANDLE;
+    VulkanResourceAllocation<VkImage> native;
 };
 
 VulkanTexture::VulkanTexture(std::shared_ptr<VulkanTextureStorage> storage) : storage_(std::move(storage)) {}
 
 const rhi::TextureDesc& VulkanTexture::Description() const { return storage_->desc; }
-VkImage VulkanTexture::Handle() const { return storage_->image; }
+VkImage VulkanTexture::Handle() const { return storage_->native.resource; }
 
 struct VulkanTextureViewStorage {
     VulkanTextureViewStorage(std::shared_ptr<VulkanTextureStorage> texture, const rhi::TextureViewDesc& desc)
@@ -158,9 +151,9 @@ bool VulkanTextureView::BelongsTo(const VulkanTextureContext* owner) const {
     return Handle() != VK_NULL_HANDLE && storage_->texture->owner.get() == owner;
 }
 
-VulkanTextureContext::VulkanTextureContext(IVulkanTextureApi& api, IVulkanBufferApi& memoryApi, VkDevice device,
-    VkPhysicalDevice physicalDevice, const VkPhysicalDeviceMemoryProperties& memoryProperties)
-    : api_(api), memoryApi_(memoryApi), device_(device), physicalDevice_(physicalDevice), memoryProperties_(memoryProperties) {}
+VulkanTextureContext::VulkanTextureContext(IVulkanTextureApi& api, IVulkanAllocator& allocator, VkDevice device,
+    VkPhysicalDevice physicalDevice)
+    : api_(api), allocator_(allocator), device_(device), physicalDevice_(physicalDevice) {}
 
 Result<std::unique_ptr<rhi::ITexture>> VulkanTextureContext::CreateTexture(
     const std::shared_ptr<VulkanTextureContext>& owner, const rhi::TextureDesc& desc) {
@@ -196,43 +189,11 @@ Result<std::unique_ptr<rhi::ITexture>> VulkanTextureContext::CreateTexture(
     }
 
     auto storage = std::make_shared<VulkanTextureStorage>(owner, desc);
-    VkImage image = VK_NULL_HANDLE;
-    auto result = api_.CreateImage(device_, &info, &image);
-    if (result != VK_SUCCESS) {
-        return NativeError("vkCreateImage", result);
+    auto allocation = allocator_.CreateImage(info);
+    if (!allocation) {
+        return allocation.ErrorValue();
     }
-    storage->image = image;
-
-    VkMemoryRequirements requirements{};
-    api_.GetImageMemoryRequirements(device_, image, &requirements);
-    const std::vector<VkMemoryType> types(memoryProperties_.memoryTypes,
-        memoryProperties_.memoryTypes + memoryProperties_.memoryTypeCount);
-    auto memoryType = SelectMemoryType(requirements.memoryTypeBits, types, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
-    if (!memoryType) {
-        return Error{ErrorCode::NoCompatibleMemoryType, "no compatible device-local memory type"}
-            .WithContext("CreateTexture");
-    }
-
-    VkMemoryDedicatedAllocateInfo dedicated{};
-    dedicated.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO;
-    dedicated.image = image;
-    VkMemoryAllocateInfo allocation{};
-    allocation.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
-    allocation.pNext = &dedicated;
-    allocation.allocationSize = requirements.size;
-    allocation.memoryTypeIndex = memoryType.Value();
-
-    VkDeviceMemory memory = VK_NULL_HANDLE;
-    result = memoryApi_.AllocateMemory(device_, &allocation, &memory);
-    if (result != VK_SUCCESS) {
-        return NativeError("vkAllocateMemory", result);
-    }
-    storage->memory = memory;
-
-    result = api_.BindImageMemory(device_, image, memory);
-    if (result != VK_SUCCESS) {
-        return NativeError("vkBindImageMemory", result);
-    }
+    storage->native = allocation.Value();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         textures_.insert(storage.get());

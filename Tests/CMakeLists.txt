@@ -561,6 +561,18 @@ sparrow_enable_warnings(sparrow_phase2_resource_views)
 add_test(NAME rhi.resource-views COMMAND sparrow_phase2_resource_views)
 set_tests_properties(rhi.resource-views PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_gpu_memory_allocator
+    RHI/GpuMemoryAllocatorTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_gpu_memory_allocator PRIVATE cxx_std_17)
+target_include_directories(sparrow_phase2_gpu_memory_allocator PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_phase2_gpu_memory_allocator PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_phase2_gpu_memory_allocator)
+add_test(NAME rhi.gpu-memory-allocator COMMAND sparrow_phase2_gpu_memory_allocator)
+set_tests_properties(rhi.gpu-memory-allocator PROPERTIES LABELS "unit;contract")
+
 add_executable(sparrow_phase2_binding_layouts
     RHI/BindingLayoutsTests.cpp
     Fakes/RHI/FakeDevice.cpp

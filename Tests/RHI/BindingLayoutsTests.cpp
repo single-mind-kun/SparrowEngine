@@ -23,7 +23,7 @@ struct DeviceFixture {
     std::unique_ptr<sparrow::vulkan::VulkanDevice> Create() {
         sparrow::vulkan::QueuePlan queues;
         queues.uniqueFamilies = {0};
-        return sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, {}, queues).Value();
+        return sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, {}, queues).Value();
     }
 };
 

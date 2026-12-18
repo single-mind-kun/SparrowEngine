@@ -330,10 +330,16 @@ public:
         if (!valid_) {
             return sparrow::Error{sparrow::ErrorCode::InvalidHandle, "buffer is destroyed"}.WithContext("FakeBuffer::Upload");
         }
+        if (desc_.access == sparrow::rhi::MemoryAccess::GpuOnly) {
+            return sparrow::Error{sparrow::ErrorCode::Unsupported, "GPU-only buffers cannot be uploaded directly"}
+                .WithContext("FakeBuffer::Upload");
+        }
         if (offset > desc_.size || size > desc_.size - offset) {
             return sparrow::Error{sparrow::ErrorCode::OutOfRange, "upload out of range"}.WithContext("FakeBuffer::Upload");
         }
-        std::memcpy(bytes_->data() + offset, data, size);
+        if (size != 0) {
+            std::memcpy(bytes_->data() + offset, data, size);
+        }
         return {};
     }
 

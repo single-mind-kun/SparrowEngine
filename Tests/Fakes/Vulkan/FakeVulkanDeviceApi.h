@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VulkanDeviceApi.h"
+#include "FakeVulkanAllocator.h"
 
 #include <cstdint>
 #include <string>
@@ -34,7 +35,12 @@ public:
         return createResult;
     }
 
-    void DestroyDevice(VkDevice) override { events_.push_back("DestroyDevice"); }
+    void DestroyDevice(VkDevice) override {
+        events_.push_back("DestroyDevice");
+        if (allocationLifecycle != nullptr) {
+            allocationLifecycle->emplace_back("DestroyDevice");
+        }
+    }
 
     VkResult DeviceWaitIdle(VkDevice) override {
         events_.push_back("WaitIdle");
@@ -51,6 +57,12 @@ public:
         return physicalDevice;
     }
 
+    sparrow::Result<std::unique_ptr<vulkan::IVulkanAllocator>> CreateAllocator(VkInstance, VkPhysicalDevice adapter,
+        VkDevice device, vulkan::IVulkanBufferApi& bufferApi, vulkan::IVulkanTextureApi& textureApi) override {
+        return std::unique_ptr<vulkan::IVulkanAllocator>(
+            std::make_unique<FakeVulkanAllocator>(bufferApi, textureApi, adapter, device, allocationLifecycle));
+    }
+
     std::vector<sparrow::vulkan::PhysicalDeviceInfo> devices;
     VkPhysicalDevice physicalDevice = reinterpret_cast<VkPhysicalDevice>(0x1);
     VkResult createResult = VK_SUCCESS;
@@ -58,6 +70,7 @@ public:
     bool dynamicRenderingEnabled = false;
     bool samplerAnisotropyEnabled = false;
     int createDeviceCalls = 0;
+    std::vector<std::string>* allocationLifecycle = nullptr;
     std::vector<std::string> events_;
 };
 

@@ -2,6 +2,7 @@
 
 #include "VulkanBufferApi.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -13,33 +14,47 @@ class FakeVulkanBufferApi : public sparrow::vulkan::IVulkanBufferApi {
 public:
     VkResult CreateBuffer(VkDevice, const VkBufferCreateInfo* info, VkBuffer* out) override {
         events_.push_back("CreateBuffer");
+        ++liveBuffers;
         lastUsage = info->usage;
+        lastBufferSize = info->size;
         *out = reinterpret_cast<VkBuffer>(0x1);
         return VK_SUCCESS;
     }
-    void DestroyBuffer(VkDevice, VkBuffer) override { events_.push_back("DestroyBuffer"); }
+    void DestroyBuffer(VkDevice, VkBuffer) override {
+        events_.push_back("DestroyBuffer");
+        --liveBuffers;
+    }
     void GetBufferMemoryRequirements(VkDevice, VkBuffer, VkMemoryRequirements* out) override {
-        out->size = 1024;
+        out->size = std::max<VkDeviceSize>(1024, lastBufferSize);
         out->memoryTypeBits = memoryTypeBits;
         out->alignment = 1;
     }
-    VkResult AllocateMemory(VkDevice, const VkMemoryAllocateInfo*, VkDeviceMemory* out) override {
+    VkResult AllocateMemory(VkDevice, const VkMemoryAllocateInfo* info, VkDeviceMemory* out) override {
         events_.push_back("AllocateMemory");
+        if (allocateResult != VK_SUCCESS) {
+            return allocateResult;
+        }
+        ++liveAllocations;
+        lastMemoryType = info->memoryTypeIndex;
         *out = reinterpret_cast<VkDeviceMemory>(0x2);
         return VK_SUCCESS;
     }
-    void FreeMemory(VkDevice, VkDeviceMemory) override { events_.push_back("FreeMemory"); }
+    void FreeMemory(VkDevice, VkDeviceMemory) override {
+        events_.push_back("FreeMemory");
+        --liveAllocations;
+    }
     VkResult BindBufferMemory(VkDevice, VkBuffer, VkDeviceMemory, VkDeviceSize) override { return VK_SUCCESS; }
-    VkResult MapMemory(VkDevice, VkDeviceMemory, VkDeviceSize, VkDeviceSize, VkMemoryMapFlags, void** out) override {
+    VkResult MapMemory(VkDevice, VkDeviceMemory, VkDeviceSize offset, VkDeviceSize size, VkMemoryMapFlags, void** out) override {
         ++mapCalls;
-        *out = mappedStorage.data();
+        mappedStorage.resize(std::max<VkDeviceSize>(mappedStorage.size(), offset + size));
+        *out = mappedStorage.data() + offset;
         return VK_SUCCESS;
     }
-    void UnmapMemory(VkDevice, VkDeviceMemory) override {}
+    void UnmapMemory(VkDevice, VkDeviceMemory) override { ++unmapCalls; }
     VkResult FlushMappedMemoryRanges(VkDevice, std::uint32_t, const VkMappedMemoryRange* ranges) override {
         flushOffset = ranges[0].offset;
         flushSize = ranges[0].size;
-        return VK_SUCCESS;
+        return flushResult;
     }
     void GetPhysicalDeviceMemoryProperties(VkPhysicalDevice, VkPhysicalDeviceMemoryProperties* out) override {
         *out = memoryProperties;
@@ -64,7 +79,14 @@ public:
     std::uint32_t constantBufferMaxRange = 65536;
     std::uint32_t storageBufferMaxRange = 1u << 27;
     VkBufferUsageFlags lastUsage = 0;
+    VkDeviceSize lastBufferSize = 0;
+    std::uint32_t lastMemoryType = 0;
+    VkResult allocateResult = VK_SUCCESS;
+    VkResult flushResult = VK_SUCCESS;
+    int liveBuffers = 0;
+    int liveAllocations = 0;
     int mapCalls = 0;
+    int unmapCalls = 0;
     std::uint64_t flushOffset = 0;
     std::uint64_t flushSize = 0;
     std::vector<std::string> events_;

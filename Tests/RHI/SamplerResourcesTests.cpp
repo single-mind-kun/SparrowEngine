@@ -48,7 +48,7 @@ struct DeviceFixture {
         adapter.maxSamplerAnisotropy = anisotropy ? 16.0f : 1.0f;
         sparrow::vulkan::QueuePlan plan;
         plan.uniqueFamilies = {0};
-        return sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, adapter, plan,
+        return sparrow::vulkan::VulkanDevice::Create(VK_NULL_HANDLE, deviceApi, commandApi, bufferApi, pipelineApi, adapter, plan,
             sparrow::vulkan::DefaultVulkanTextureApi(), samplerApi).Value();
     }
 };

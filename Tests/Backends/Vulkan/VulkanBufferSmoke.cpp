@@ -54,7 +54,7 @@ int main() {
     sparrow::vulkan::RealVulkanCommandApi commandApi;
     sparrow::vulkan::RealVulkanBufferApi bufferApi;
     sparrow::vulkan::RealVulkanPipelineApi pipelineApi;
-    auto device = sparrow::vulkan::VulkanDevice::Create(deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), plan.Value());
+    auto device = sparrow::vulkan::VulkanDevice::Create(backend.Value()->InstanceHandle(), deviceApi, commandApi, bufferApi, pipelineApi, selected.Value(), plan.Value());
     if (!device) {
         return 2;
     }
@@ -68,9 +68,21 @@ int main() {
         return 2;
     }
     std::byte data[12]{};
-    if (!buffer.Value()->Upload(0, data, 12)) {
+    if (!buffer.Value()->Upload(13, data, 12)) {
         return 2;
     }
+
+    desc.usage = sparrow::rhi::BufferUsage::CopyDst;
+    desc.access = sparrow::rhi::MemoryAccess::GpuOnly;
+    auto gpuOnly = device.Value()->CreateBuffer(desc);
+    if (!gpuOnly) {
+        return 2;
+    }
+    const auto upload = gpuOnly.Value()->Upload(0, data, 12);
+    if (upload || upload.ErrorValue().code != sparrow::ErrorCode::Unsupported) {
+        return 2;
+    }
+    device.Value().reset();
 
     if (backend.Value()->Diagnostics().ErrorCount() != 0) {
         return 5;

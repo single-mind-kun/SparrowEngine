@@ -31,6 +31,7 @@ public:
     VulkanDevice& operator=(const VulkanDevice&) = delete;
 
     static sparrow::Result<std::unique_ptr<VulkanDevice>> Create(
+        VkInstance instance,
         IVulkanDeviceApi& api,
         IVulkanCommandApi& commandApi,
         IVulkanBufferApi& bufferApi,
@@ -65,25 +66,24 @@ public:
     VkDevice Handle() const { return device_; }
 
 private:
-    VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanBufferApi& bufferApi, IVulkanPipelineApi& pipelineApi, VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue);
+    VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanPipelineApi& pipelineApi,
+        VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue);
 
     IVulkanDeviceApi& api_;
     IVulkanCommandApi& commandApi_;
-    IVulkanBufferApi& bufferApi_;
     IVulkanPipelineApi& pipelineApi_;
     VkDevice device_ = VK_NULL_HANDLE;
     VkQueue graphicsQueue_ = VK_NULL_HANDLE;
     VkQueue presentQueue_ = VK_NULL_HANDLE;
     std::shared_ptr<std::atomic<bool>> alive_;
     std::unique_ptr<VulkanCommandPool> commandPool_;
+    std::unique_ptr<IVulkanAllocator> allocator_;
     std::shared_ptr<VulkanTextureContext> textures_;
     std::shared_ptr<VulkanBufferContext> buffers_;
     std::shared_ptr<VulkanSamplerContext> samplers_;
     std::shared_ptr<VulkanBindingLayoutContext> bindingLayouts_;
     std::shared_ptr<VulkanDescriptorContext> descriptors_;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
-    VkPhysicalDeviceMemoryProperties memoryProperties_{};
-    std::uint64_t nonCoherentAtomSize_ = 1;
     std::uint32_t maxColorAttachments_ = 0;
     rhi::BufferViewLimits constantViewLimits_{1, 0};
     rhi::BufferViewLimits storageViewLimits_{1, 0};

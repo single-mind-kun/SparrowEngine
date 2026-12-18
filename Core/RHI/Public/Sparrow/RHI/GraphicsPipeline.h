@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Sparrow/Foundation/Result.h>
+#include <Sparrow/RHI/BindingLayout.h>
 #include <Sparrow/RHI/RenderingCommands.h>
 #include <Sparrow/RHI/ShaderModule.h>
 #include <Sparrow/RHI/Types.h>
@@ -50,6 +51,8 @@ struct GraphicsPipelineDesc {
     bool depthTest = false;
     bool depthWrite = false;
     DepthCompareOp depthCompare = DepthCompareOp::Less;
+    std::vector<const IBindingLayout*> setLayouts;
+    std::vector<PushConstantRange> pushConstants;
 };
 
 inline AttachmentFormats PipelineAttachmentFormats(const GraphicsPipelineDesc& desc) {
@@ -66,6 +69,7 @@ public:
 
     virtual ~IGraphicsPipeline() = default;
     virtual const AttachmentFormats& Formats() const = 0;
+    virtual const BindingLayoutDesc* SetLayout(std::size_t set) const = 0;
 
 protected:
     IGraphicsPipeline() = default;

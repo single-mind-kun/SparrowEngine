@@ -54,6 +54,7 @@ public:
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::ITextureView& view, rhi::ResourceViewType type) override;
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
     Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
+    Result<std::unique_ptr<rhi::IBindingLayout>> CreateBindingLayout(const rhi::BindingLayoutDesc& desc) override;
 
     void SetSamplerAnisotropyLimit(float limit) { samplerAnisotropyLimit_ = limit; }
 
@@ -65,14 +66,7 @@ public:
         return std::unique_ptr<sparrow::rhi::IShaderModule>(new FakeShaderModule(ownerId_));
     }
 
-    sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override {
-        auto validation = sparrow::rhi::ValidateGraphicsPipeline(desc);
-        if (!validation) {
-            return validation.ErrorValue();
-        }
-        return std::unique_ptr<sparrow::rhi::IGraphicsPipeline>(
-            new FakeGraphicsPipeline(ownerId_, rhi::PipelineAttachmentFormats(desc)));
-    }
+    Result<std::unique_ptr<rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const rhi::GraphicsPipelineDesc& desc) override;
 
     std::unique_ptr<FakeQueue> CreateQueue() {
         return std::make_unique<FakeQueue>(ownerId_);

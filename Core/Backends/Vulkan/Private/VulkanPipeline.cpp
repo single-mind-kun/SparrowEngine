@@ -1,4 +1,5 @@
 #include "VulkanPipeline.h"
+#include "VulkanBindingLayout.h"
 #include "VulkanTexture.h"
 
 #include <string>
@@ -38,21 +39,38 @@ VkCompareOp ToVkCompare(rhi::DepthCompareOp op) {
 sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
     IVulkanPipelineApi& api,
     VkDevice device,
-    const sparrow::rhi::GraphicsPipelineDesc& desc) {
+    const sparrow::rhi::GraphicsPipelineDesc& desc,
+    const VulkanBindingLayoutContext* bindingLayouts) {
     auto formats = rhi::PipelineAttachmentFormats(desc);
     std::vector<VkFormat> colorFormats;
     colorFormats.reserve(formats.colors.size());
     for (const auto format : formats.colors) {
         colorFormats.push_back(ToVkTextureFormat(format));
     }
+    std::vector<std::shared_ptr<const VulkanBindingLayoutStorage>> retainedLayouts;
+    std::vector<VkDescriptorSetLayout> nativeLayouts;
+    retainedLayouts.reserve(desc.setLayouts.size());
+    nativeLayouts.reserve(desc.setLayouts.size());
+    for (const auto* layout : desc.setLayouts) {
+        const auto* owned = dynamic_cast<const VulkanBindingLayout*>(layout);
+        if (owned == nullptr || !owned->BelongsTo(bindingLayouts)) {
+            return Error{ErrorCode::InvalidHandle, "binding layout is from another device"}.WithContext("CreateGraphicsPipeline");
+        }
+        retainedLayouts.push_back(owned->RetainStorage());
+        nativeLayouts.push_back(retainedLayouts.back()->layout);
+    }
+    std::vector<VkPushConstantRange> pushConstants;
+    pushConstants.reserve(desc.pushConstants.size());
+    for (const auto& range : desc.pushConstants) {
+        pushConstants.push_back({ToVkVisibility(range.visibility), range.offset, range.size});
+    }
+
     VkPipelineLayoutCreateInfo layoutInfo{};
     layoutInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-
-    VkPipelineLayout layout = VK_NULL_HANDLE;
-    VkResult result = api.CreatePipelineLayout(device, &layoutInfo, &layout);
-    if (result != VK_SUCCESS) {
-        return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreatePipelineLayout failed: " + std::to_string(result)}.WithContext("vkCreatePipelineLayout");
-    }
+    layoutInfo.setLayoutCount = static_cast<std::uint32_t>(nativeLayouts.size());
+    layoutInfo.pSetLayouts = nativeLayouts.data();
+    layoutInfo.pushConstantRangeCount = static_cast<std::uint32_t>(pushConstants.size());
+    layoutInfo.pPushConstantRanges = pushConstants.data();
 
     const auto* vertexModule = static_cast<const VulkanShaderModule*>(desc.vertex);
     const auto* fragmentModule = static_cast<const VulkanShaderModule*>(desc.fragment);
@@ -155,22 +173,35 @@ sparrow::Result<std::unique_ptr<VulkanPipeline>> VulkanPipeline::Create(
     pipelineInfo.pColorBlendState = &colorBlend;
     pipelineInfo.pDepthStencilState = &depth;
     pipelineInfo.pDynamicState = &dynamicState;
-    pipelineInfo.layout = layout;
     pipelineInfo.renderPass = VK_NULL_HANDLE;
+
+    auto owner = std::unique_ptr<VulkanPipeline>(new VulkanPipeline(api, device, std::move(formats), std::move(retainedLayouts)));
+    VkPipelineLayout layout = VK_NULL_HANDLE;
+    auto result = api.CreatePipelineLayout(device, &layoutInfo, &layout);
+    if (result != VK_SUCCESS) {
+        return Error{ErrorCode::BackendFailure, "vkCreatePipelineLayout failed: " + std::to_string(result)}
+            .WithContext("vkCreatePipelineLayout");
+    }
+    owner->layout_ = layout;
+    pipelineInfo.layout = layout;
 
     VkPipeline pipeline = VK_NULL_HANDLE;
     result = api.CreateGraphicsPipelines(device, VK_NULL_HANDLE, 1, &pipelineInfo, &pipeline);
+    owner->pipeline_ = pipeline;
     if (result != VK_SUCCESS) {
-        api.DestroyPipelineLayout(device, layout);
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkCreateGraphicsPipelines failed: " + std::to_string(result)}.WithContext("vkCreateGraphicsPipelines");
     }
 
-    return std::unique_ptr<VulkanPipeline>(new VulkanPipeline(api, device, pipeline, layout, std::move(formats)));
+    return owner;
 }
 
-VulkanPipeline::VulkanPipeline(IVulkanPipelineApi& api, VkDevice device, VkPipeline pipeline, VkPipelineLayout layout,
-    rhi::AttachmentFormats formats)
-    : api_(api), device_(device), pipeline_(pipeline), layout_(layout), formats_(std::move(formats)) {}
+VulkanPipeline::VulkanPipeline(IVulkanPipelineApi& api, VkDevice device, rhi::AttachmentFormats formats,
+    std::vector<std::shared_ptr<const VulkanBindingLayoutStorage>> setLayouts)
+    : api_(api), device_(device), formats_(std::move(formats)), setLayouts_(std::move(setLayouts)) {}
+
+const rhi::BindingLayoutDesc* VulkanPipeline::SetLayout(std::size_t set) const {
+    return set < setLayouts_.size() ? &setLayouts_[set]->desc : nullptr;
+}
 
 VulkanPipeline::~VulkanPipeline() {
     if (pipeline_ != VK_NULL_HANDLE) {

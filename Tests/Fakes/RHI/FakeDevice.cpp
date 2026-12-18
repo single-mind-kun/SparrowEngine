@@ -60,6 +60,16 @@ private:
     rhi::SamplerDesc desc_;
 };
 
+class FakeBindingLayout final : public FakeRhiObject, public rhi::IBindingLayout {
+public:
+    FakeBindingLayout(std::uint64_t owner, rhi::BindingLayoutDesc desc)
+        : FakeRhiObject(owner), storage(std::make_shared<const rhi::BindingLayoutDesc>(std::move(desc))) {}
+
+    const rhi::BindingLayoutDesc& Description() const override { return *storage; }
+
+    const std::shared_ptr<const rhi::BindingLayoutDesc> storage;
+};
+
 }  // namespace
 
 FakeDevice::FakeDevice() : ownerId_(NextOwnerId()) {}
@@ -123,6 +133,38 @@ Result<std::unique_ptr<rhi::ISampler>> FakeDevice::CreateSampler(const rhi::Samp
         return validation.ErrorValue();
     }
     return std::unique_ptr<rhi::ISampler>(std::make_unique<FakeSampler>(desc));
+}
+
+Result<std::unique_ptr<rhi::IBindingLayout>> FakeDevice::CreateBindingLayout(const rhi::BindingLayoutDesc& desc) {
+    auto normalized = rhi::NormalizeBindingLayout(desc);
+    if (!normalized) {
+        return normalized.ErrorValue();
+    }
+    return std::unique_ptr<rhi::IBindingLayout>(std::make_unique<FakeBindingLayout>(ownerId_, std::move(normalized).Value()));
+}
+
+Result<std::unique_ptr<rhi::IGraphicsPipeline>> FakeDevice::CreateGraphicsPipeline(const rhi::GraphicsPipelineDesc& desc) {
+    if (auto result = rhi::ValidateGraphicsPipeline(desc); !result) {
+        return result.ErrorValue();
+    }
+    if (auto result = rhi::ValidatePushConstantRanges(desc.pushConstants, 128); !result) {
+        return result.ErrorValue();
+    }
+    if (desc.setLayouts.size() > 4) {
+        return Error{ErrorCode::InvalidPipelineDescription, "descriptor set count exceeds the device limit"}
+            .WithContext("CreateGraphicsPipeline");
+    }
+    std::vector<std::shared_ptr<const rhi::BindingLayoutDesc>> layouts;
+    layouts.reserve(desc.setLayouts.size());
+    for (const auto* layout : desc.setLayouts) {
+        const auto* owned = dynamic_cast<const FakeBindingLayout*>(layout);
+        if (owned == nullptr || owned->OwnerId() != ownerId_) {
+            return Error{ErrorCode::InvalidHandle, "binding layout is from another device"}.WithContext("CreateGraphicsPipeline");
+        }
+        layouts.push_back(owned->storage);
+    }
+    return std::unique_ptr<rhi::IGraphicsPipeline>(
+        std::make_unique<FakeGraphicsPipeline>(ownerId_, rhi::PipelineAttachmentFormats(desc), std::move(layouts)));
 }
 
 }  // namespace sparrow::test

@@ -51,6 +51,8 @@ public:
         out->limits.minStorageBufferOffsetAlignment = storageBufferAlignment;
         out->limits.maxUniformBufferRange = constantBufferMaxRange;
         out->limits.maxStorageBufferRange = storageBufferMaxRange;
+        out->limits.maxBoundDescriptorSets = 4;
+        out->limits.maxPushConstantsSize = 128;
     }
 
     std::vector<std::byte> mappedStorage = std::vector<std::byte>(4096);

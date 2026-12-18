@@ -1,5 +1,6 @@
 #include "VulkanDevice.h"
 #include "VulkanResourceView.h"
+#include "VulkanUploadQueue.h"
 
 #include <string>
 #include <utility>
@@ -67,6 +68,7 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
         return commandPool.ErrorValue();
     }
     owner->commandPool_ = std::move(commandPool).Value();
+    owner->graphicsFamily_ = plan.graphicsFamily;
 
     owner->physicalDevice_ = api.PhysicalDeviceHandle(info.stableId);
     auto allocator = api.CreateAllocator(instance, owner->physicalDevice_, device, bufferApi, textureApi);
@@ -104,8 +106,15 @@ VulkanDevice::VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi,
 
 VulkanDevice::~VulkanDevice() {
     if (device_ != VK_NULL_HANDLE) {
-        alive_->store(false);
-        api_.DeviceWaitIdle(device_);
+        {
+            const std::lock_guard<std::mutex> lock(*queueMutex_);
+            alive_->store(false);
+            api_.DeviceWaitIdle(device_);
+        }
+        for (auto* queue : uploadQueues_) {
+            queue->Close();
+        }
+        uploadQueues_.clear();
         commandPool_.reset();
         if (descriptors_) {
             descriptors_->Close();
@@ -129,7 +138,7 @@ VulkanDevice::~VulkanDevice() {
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanGraphicsQueue() {
-    return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, graphicsQueue_);
+    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, graphicsQueue_);
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> VulkanDevice::CreateGraphicsQueue() {
@@ -137,13 +146,21 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> VulkanDevice::CreateGraph
 }
 
 std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanPresentQueue() {
-    return std::make_unique<VulkanQueue>(alive_, api_, commandApi_, presentQueue_);
+    return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, presentQueue_);
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::CreateCommandList() {
+    auto list = AllocateCommandList(*commandPool_);
+    if (!list) {
+        return list.ErrorValue();
+    }
+    return std::unique_ptr<rhi::ICommandList>(std::move(list).Value());
+}
+
+Result<std::unique_ptr<VulkanCommandList>> VulkanDevice::AllocateCommandList(VulkanCommandPool& pool) {
     VkCommandBufferAllocateInfo info{};
     info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
-    info.commandPool = commandPool_->Handle();
+    info.commandPool = pool.Handle();
     info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     info.commandBufferCount = 1;
 
@@ -152,8 +169,18 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::Creat
     if (result != VK_SUCCESS) {
         return sparrow::Error{sparrow::ErrorCode::BackendFailure, "vkAllocateCommandBuffers failed"}.WithContext("vkAllocateCommandBuffers");
     }
-    return std::unique_ptr<sparrow::rhi::ICommandList>(
-        new VulkanCommandList(commandApi_, api_, device_, *commandPool_, buffer, textures_.get(), maxColorAttachments_, descriptors_.get()));
+    return std::make_unique<VulkanCommandList>(
+        commandApi_, api_, device_, pool, buffer, textures_.get(), maxColorAttachments_, descriptors_.get());
+}
+
+Result<std::unique_ptr<rhi::IUploadQueue>> VulkanDevice::CreateUploadQueue() {
+    auto pool = VulkanCommandPool::Create(commandApi_, device_, graphicsFamily_);
+    if (!pool) {
+        return pool.ErrorValue();
+    }
+    auto queue = std::make_unique<VulkanUploadQueue>(*this, std::move(pool).Value());
+    uploadQueues_.insert(queue.get());
+    return std::unique_ptr<rhi::IUploadQueue>(std::move(queue));
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> VulkanDevice::CreateFence() {

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-08-add-resource-upload-queue/proposal.md)约定的批量资源上传。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-08-add-resource-upload-queue/proposal.md)约定的批量资源上传。
 
 **Architecture** 上传队列复用 graphics queue，以 fence ticket 跟踪批次；本 change 使用后端私有 copy/layout 录制，C09 用统一 barrier 模型替换。初始纹理只上传单 mip 单 layer 的无压缩区域，staging 字节和目标引用保留至完成。
 

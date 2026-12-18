@@ -6,6 +6,7 @@ add_library(sparrow_rhi STATIC
     Private/ResourceView.cpp
     Private/Sampler.cpp
     Private/Texture.cpp
+    Private/UploadQueue.cpp
 )
 add_library(sparrow::rhi ALIAS sparrow_rhi)
 

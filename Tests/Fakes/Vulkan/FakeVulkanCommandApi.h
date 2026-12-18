@@ -50,12 +50,20 @@ public:
     void CmdSetViewport(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkViewport*) override { events_.push_back("SetViewport"); }
     void CmdSetScissor(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkRect2D*) override { events_.push_back("SetScissor"); }
     void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFlags, VkDependencyFlags, std::uint32_t, const VkMemoryBarrier*, std::uint32_t, const VkBufferMemoryBarrier*, std::uint32_t, const VkImageMemoryBarrier*) override { events_.push_back("PipelineBarrier"); }
+    void CmdCopyBuffer(VkCommandBuffer, VkBuffer, VkBuffer, const VkBufferCopy& region) override {
+        bufferCopies.push_back(region);
+    }
+    void CmdCopyBufferToImage(VkCommandBuffer, VkBuffer, VkImage, const VkBufferImageCopy& region) override {
+        imageCopies.push_back(region);
+    }
 
     VkResult waitResult = VK_SUCCESS;
     VkResult submitResult = VK_SUCCESS;
     int allocateCalls = 0;
     int descriptorBinds = 0;
     std::vector<std::uint32_t> dynamicOffsets;
+    std::vector<VkBufferCopy> bufferCopies;
+    std::vector<VkBufferImageCopy> imageCopies;
     std::vector<std::string> events_;
 };
 

@@ -3,20 +3,141 @@
 #include "FakeBackend.h"
 
 #include <limits>
+#include <list>
 #include <utility>
+#include <variant>
 
 namespace sparrow::test {
 namespace {
 
+struct FakeTextureUpload {
+    rhi::TextureUploadRegion region;
+    std::vector<std::byte> bytes;
+};
+
 class FakeTexture final : public rhi::ITexture {
 public:
     FakeTexture(std::uint64_t owner, const rhi::TextureDesc& desc)
-        : owner(owner), storage(std::make_shared<const rhi::TextureDesc>(desc)) {}
+        : owner(owner), storage(std::make_shared<const rhi::TextureDesc>(desc)),
+          uploads(std::make_shared<std::list<FakeTextureUpload>>()) {}
 
     const rhi::TextureDesc& Description() const override { return *storage; }
 
     const std::uint64_t owner;
     const std::shared_ptr<const rhi::TextureDesc> storage;
+    const std::shared_ptr<std::list<FakeTextureUpload>> uploads;
+};
+
+class FakeUploadQueue final : public rhi::IUploadQueue {
+public:
+    FakeUploadQueue(std::uint64_t owner, std::shared_ptr<FakeUploadControl> control)
+        : owner_(owner), control_(std::move(control)) {}
+
+    ~FakeUploadQueue() override { Complete(); }
+
+    Result<void> EnqueueBuffer(const rhi::IBuffer& target, std::uint64_t offset,
+        const std::byte* data, std::size_t size) override {
+        const auto* buffer = dynamic_cast<const FakeBuffer*>(&target);
+        if (!control_->alive || buffer == nullptr || !buffer->IsValid() || buffer->OwnerId() != owner_) {
+            return Error{ErrorCode::InvalidHandle, "foreign or closed buffer upload target"};
+        }
+        if (auto valid = rhi::ValidateBufferUpload(target, offset, data, size); !valid) {
+            return valid.ErrorValue();
+        }
+        pending_.emplace_back(BufferCopy{buffer->RetainUploadTarget(), static_cast<std::size_t>(offset), {data, data + size}});
+        return {};
+    }
+
+    Result<void> EnqueueTexture(const rhi::ITexture& target, const rhi::TextureUploadRegion& region,
+        const std::byte* data, std::size_t size) override {
+        const auto* texture = dynamic_cast<const FakeTexture*>(&target);
+        if (!control_->alive || texture == nullptr || texture->owner != owner_) {
+            return Error{ErrorCode::InvalidHandle, "foreign or closed texture upload target"};
+        }
+        auto valid = rhi::ValidateTextureUpload(target.Description(), region, data, size);
+        if (!valid) {
+            return valid.ErrorValue();
+        }
+        for (const auto& request : pending_) {
+            const auto* copy = std::get_if<TextureCopy>(&request);
+            if (copy != nullptr && copy->target == texture->uploads && copy->upload.front().region.mipLevel == region.mipLevel &&
+                copy->upload.front().region.arrayLayer == region.arrayLayer) {
+                return Error{ErrorCode::InvalidArgument, "texture subresource is already queued"};
+            }
+        }
+        const auto [rowBytes, rowCount] = valid.Value();
+        FakeTextureUpload upload{region, std::vector<std::byte>(rowBytes * rowCount)};
+        for (std::size_t row = 0; row < rowCount; ++row) {
+            std::memcpy(upload.bytes.data() + row * rowBytes, data + row * region.rowPitch, rowBytes);
+        }
+        upload.region.rowPitch = rowBytes;
+        TextureCopy copy{texture->uploads, {}};
+        copy.upload.push_back(std::move(upload));
+        pending_.emplace_back(std::move(copy));
+        return {};
+    }
+
+    Result<rhi::UploadTicket> Submit() override {
+        if (!control_->alive || pending_.empty() || !active_.empty()) {
+            return Error{ErrorCode::InvalidState, "upload queue requires pending requests and an idle batch"};
+        }
+        ++control_->submitCalls;
+        if (control_->failSubmit) {
+            return Error{ErrorCode::BackendFailure, "injected upload submission failure"};
+        }
+        active_.swap(pending_);
+        return Ticket(++submitted_);
+    }
+
+    Result<bool> Poll(rhi::UploadTicket ticket) override {
+        if (!control_->alive) {
+            return Error{ErrorCode::InvalidState, "upload queue device is closed"};
+        }
+        if (!Owns(ticket) || ticket.value > submitted_) {
+            return Error{ErrorCode::InvalidHandle, "invalid upload ticket"};
+        }
+        if (ticket.value > completed_ && control_->signal) {
+            Complete();
+            control_->signal = false;
+        }
+        return ticket.value <= completed_;
+    }
+
+private:
+    struct BufferCopy {
+        std::shared_ptr<std::vector<std::byte>> target;
+        std::size_t offset;
+        std::vector<std::byte> bytes;
+    };
+
+    struct TextureCopy {
+        std::shared_ptr<std::list<FakeTextureUpload>> target;
+        std::list<FakeTextureUpload> upload;
+    };
+
+    void Complete() {
+        if (active_.empty()) {
+            return;
+        }
+        for (auto& request : active_) {
+            if (const auto* copy = std::get_if<BufferCopy>(&request)) {
+                std::memcpy(copy->target->data() + copy->offset, copy->bytes.data(), copy->bytes.size());
+            } else {
+                auto& texture = std::get<TextureCopy>(request);
+                texture.target->splice(texture.target->end(), texture.upload);
+            }
+        }
+        completed_ = submitted_;
+        ++control_->retiredBatches;
+        active_.clear();
+    }
+
+    std::uint64_t owner_;
+    std::shared_ptr<FakeUploadControl> control_;
+    std::vector<std::variant<BufferCopy, TextureCopy>> pending_;
+    std::vector<std::variant<BufferCopy, TextureCopy>> active_;
+    std::uint64_t submitted_ = 0;
+    std::uint64_t completed_ = 0;
 };
 
 struct FakeTextureViewStorage {
@@ -79,10 +200,15 @@ FakeDevice::FakeDevice() : ownerId_(NextOwnerId()) {}
 FakeDevice::FakeDevice(FakeBackend& backend) : backend_(&backend), ownerId_(NextOwnerId()) {}
 
 FakeDevice::~FakeDevice() {
+    uploads_->alive = false;
     if (backend_ != nullptr) {
         backend_->RecordEvent("DestroyDevice");
         backend_->OnObjectDestroyed();
     }
+}
+
+Result<std::unique_ptr<rhi::IUploadQueue>> FakeDevice::CreateUploadQueue() {
+    return std::unique_ptr<rhi::IUploadQueue>(std::make_unique<FakeUploadQueue>(ownerId_, uploads_));
 }
 
 Result<std::unique_ptr<rhi::ITexture>> FakeDevice::CreateTexture(const rhi::TextureDesc& desc) {

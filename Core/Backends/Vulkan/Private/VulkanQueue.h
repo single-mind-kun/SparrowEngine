@@ -13,13 +13,15 @@
 
 #include <atomic>
 #include <memory>
+#include <mutex>
 
 namespace sparrow::vulkan {
 
 // RHI Queue 包装：不拥有原生 VkQueue，生命周期受所属 Device 约束。
 class VulkanQueue : public sparrow::rhi::IQueue {
 public:
-    VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue);
+    VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, std::shared_ptr<std::mutex> mutex,
+        IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue);
 
     sparrow::Result<void> WaitIdle() override;
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override;
@@ -29,6 +31,7 @@ public:
 
 private:
     std::shared_ptr<std::atomic<bool>> alive_;
+    std::shared_ptr<std::mutex> mutex_;
     IVulkanDeviceApi& api_;
     IVulkanCommandApi& commandApi_;
     VkQueue queue_ = VK_NULL_HANDLE;

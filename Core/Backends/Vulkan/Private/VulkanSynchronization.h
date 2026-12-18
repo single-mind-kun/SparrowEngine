@@ -25,6 +25,7 @@ public:
     bool IsValid() const override;
 
     VkFence Handle() const { return fence_; }
+    void ReserveAssociations(std::size_t additional) { commands_.reserve(commands_.size() + additional); }
     void Associate(std::weak_ptr<rhi::CommandListState> state) { commands_.push_back(std::move(state)); }
 
 private:

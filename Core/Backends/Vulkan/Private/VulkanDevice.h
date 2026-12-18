@@ -21,8 +21,11 @@
 
 #include <atomic>
 #include <memory>
+#include <unordered_set>
 
 namespace sparrow::vulkan {
+
+class VulkanUploadQueue;
 
 // Logical Device owner：持有 VkDevice，创建 Queue/Command/Buffer 等对象。
 class VulkanDevice : public sparrow::rhi::IDevice {
@@ -48,6 +51,7 @@ public:
     std::unique_ptr<VulkanQueue> CreateVulkanPresentQueue();
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> CreateGraphicsQueue() override;
+    Result<std::unique_ptr<rhi::IUploadQueue>> CreateUploadQueue() override;
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> CreateCommandList() override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IFence>> CreateFence() override;
@@ -66,8 +70,10 @@ public:
     VkDevice Handle() const { return device_; }
 
 private:
+    friend class VulkanUploadQueue;
     VulkanDevice(IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, IVulkanPipelineApi& pipelineApi,
         VkDevice device, VkQueue graphicsQueue, VkQueue presentQueue);
+    Result<std::unique_ptr<VulkanCommandList>> AllocateCommandList(VulkanCommandPool& pool);
 
     IVulkanDeviceApi& api_;
     IVulkanCommandApi& commandApi_;
@@ -76,7 +82,10 @@ private:
     VkQueue graphicsQueue_ = VK_NULL_HANDLE;
     VkQueue presentQueue_ = VK_NULL_HANDLE;
     std::shared_ptr<std::atomic<bool>> alive_;
+    std::shared_ptr<std::mutex> queueMutex_ = std::make_shared<std::mutex>();
     std::unique_ptr<VulkanCommandPool> commandPool_;
+    std::unordered_set<VulkanUploadQueue*> uploadQueues_;
+    std::uint32_t graphicsFamily_ = 0;
     std::unique_ptr<IVulkanAllocator> allocator_;
     std::shared_ptr<VulkanTextureContext> textures_;
     std::shared_ptr<VulkanBufferContext> buffers_;

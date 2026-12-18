@@ -14,6 +14,14 @@ namespace sparrow::test {
 
 class FakeBackend;
 
+struct FakeUploadControl {
+    bool alive = true;
+    bool failSubmit = false;
+    bool signal = false;
+    int submitCalls = 0;
+    int retiredBatches = 0;
+};
+
 // CPU-only Fake 设备：可选关联 FakeBackend 以记录生命周期事件。
 class FakeDevice : public sparrow::rhi::IDevice {
 public:
@@ -50,6 +58,7 @@ public:
     }
 
     Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const rhi::TextureDesc& desc) override;
+    Result<std::unique_ptr<rhi::IUploadQueue>> CreateUploadQueue() override;
     Result<std::unique_ptr<rhi::ITextureView>> CreateTextureView(const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) override;
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::ITextureView& view, rhi::ResourceViewType type) override;
     Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
@@ -78,6 +87,7 @@ public:
     }
 
     std::uint64_t OwnerId() const { return ownerId_; }
+    FakeUploadControl& UploadControl() { return *uploads_; }
 
 private:
     static std::uint64_t NextOwnerId() {
@@ -87,6 +97,7 @@ private:
 
     FakeBackend* backend_ = nullptr;
     std::uint64_t ownerId_ = 0;
+    std::shared_ptr<FakeUploadControl> uploads_ = std::make_shared<FakeUploadControl>();
     float samplerAnisotropyLimit_ = 1.0f;
 };
 

@@ -345,6 +345,7 @@ public:
 
     const std::vector<std::byte>& Bytes() const { return *bytes_; }
     std::shared_ptr<const std::vector<std::byte>> RetainStorage() const { return bytes_; }
+    std::shared_ptr<std::vector<std::byte>> RetainUploadTarget() const { return bytes_; }
     bool IsValid() const { return valid_; }
     void Invalidate() { valid_ = false; }
 

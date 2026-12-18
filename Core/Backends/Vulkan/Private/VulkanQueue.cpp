@@ -7,10 +7,12 @@
 
 namespace sparrow::vulkan {
 
-VulkanQueue::VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue)
-    : alive_(std::move(alive)), api_(api), commandApi_(commandApi), queue_(queue) {}
+VulkanQueue::VulkanQueue(std::shared_ptr<std::atomic<bool>> alive, std::shared_ptr<std::mutex> mutex,
+    IVulkanDeviceApi& api, IVulkanCommandApi& commandApi, VkQueue queue)
+    : alive_(std::move(alive)), mutex_(std::move(mutex)), api_(api), commandApi_(commandApi), queue_(queue) {}
 
 sparrow::Result<void> VulkanQueue::WaitIdle() {
+    const std::lock_guard<std::mutex> lock(*mutex_);
     if (!alive_ || !alive_->load()) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "queue owner device is destroyed"}.WithContext("VulkanQueue::WaitIdle");
     }
@@ -27,6 +29,7 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
     if (!validation) {
         return validation.ErrorValue();
     }
+    const std::lock_guard<std::mutex> lock(*mutex_);
     if (!alive_ || !alive_->load()) {
         return sparrow::Error{sparrow::ErrorCode::InvalidState, "queue owner device is destroyed"}.WithContext("VulkanQueue::Submit");
     }
@@ -63,7 +66,9 @@ sparrow::Result<void> VulkanQueue::Submit(const sparrow::rhi::QueueSubmitDesc& d
 
     VkFence fence = VK_NULL_HANDLE;
     if (desc.completionFence != nullptr) {
-        fence = static_cast<const VulkanFence*>(desc.completionFence)->Handle();
+        auto* completionFence = static_cast<VulkanFence*>(desc.completionFence);
+        completionFence->ReserveAssociations(desc.commandLists.size());
+        fence = completionFence->Handle();
     }
 
     const VkResult result = commandApi_.QueueSubmit(queue_, 1, &submitInfo, fence);
@@ -92,6 +97,7 @@ sparrow::rhi::PresentStatus VulkanQueue::Present(const sparrow::rhi::ISwapchain*
 }
 
 sparrow::rhi::PresentStatus VulkanQueue::Present(IVulkanSwapchainApi& api, VkSwapchainKHR swapchain, std::uint32_t imageIndex, VkSemaphore waitSemaphore) {
+    const std::lock_guard<std::mutex> lock(*mutex_);
     if (!alive_ || !alive_->load()) {
         return sparrow::rhi::PresentStatus::Error;
     }

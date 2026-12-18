@@ -11,6 +11,7 @@
 #include <Sparrow/Platform/WindowBackend.h>
 #include <Sparrow/Platform/WindowFactory.h>
 
+#include <array>
 #include <cstdio>
 #include <cstdlib>
 
@@ -80,6 +81,28 @@ int main() {
     }
     const auto upload = gpuOnly.Value()->Upload(0, data, 12);
     if (upload || upload.ErrorValue().code != sparrow::ErrorCode::Unsupported) {
+        return 2;
+    }
+
+    using namespace sparrow::rhi;
+    auto transfers = device.Value()->CreateUploadQueue();
+    auto texture = device.Value()->CreateTexture({TextureDimension::Texture2D, TextureFormat::Rgba8Unorm,
+        TextureUsage::CopyDst | TextureUsage::Sampled, {4, 2, 1}});
+    TextureUploadRegion region{};
+    region.extent = {4, 2, 1};
+    region.rowPitch = 24;
+    const std::array<std::byte, 40> pixels{};
+    if (!transfers || !texture || !transfers.Value()->EnqueueBuffer(*gpuOnly.Value(), 4, data, 12) ||
+        !transfers.Value()->EnqueueTexture(*texture.Value(), region, pixels.data(), pixels.size())) {
+        return 2;
+    }
+    auto ticket = transfers.Value()->Submit();
+    auto graphics = device.Value()->CreateGraphicsQueue();
+    if (!ticket || !graphics || !graphics.Value()->WaitIdle()) {
+        return 2;
+    }
+    auto done = transfers.Value()->Poll(ticket.Value());
+    if (!done || !done.Value()) {
         return 2;
     }
     device.Value().reset();

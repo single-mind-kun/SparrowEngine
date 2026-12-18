@@ -93,7 +93,7 @@ int main() {
     swapchainDesc.presentMode = sparrow::rhi::PresentMode::Fifo;
     swapchainDesc.extent = {800, 600};
     swapchainDesc.imageCount = 2;
-    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc);
+    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc, device.Value()->SwapchainImages());
     if (!swapchain) {
         return 2;
     }

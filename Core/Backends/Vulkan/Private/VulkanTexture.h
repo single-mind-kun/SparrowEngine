@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VulkanAllocator.h"
+#include "../../../RHI/Private/ResourceStateTracking.h"
 
 #include <Sparrow/RHI/Texture.h>
 
@@ -35,7 +36,8 @@ public:
     const rhi::TextureDesc& Description() const override;
     VkImage Handle() const;
     bool BelongsTo(const VulkanTextureContext* owner) const;
-    std::shared_ptr<const VulkanTextureStorage> RetainStorage() const { return storage_; }
+    std::shared_ptr<rhi::detail::ResourceStateSlot> TrackingState(std::uint32_t mip, std::uint32_t layer) const;
+    std::unique_ptr<VulkanTexture> RetainResource() const;
 
 private:
     friend class VulkanTextureContext;

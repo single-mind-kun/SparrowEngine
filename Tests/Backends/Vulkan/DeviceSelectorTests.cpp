@@ -18,6 +18,7 @@ PhysicalDeviceInfo CapableDiscreteGpu() {
     info.apiVersion = VK_API_VERSION_1_3;
     info.extensions = {VK_KHR_SWAPCHAIN_EXTENSION_NAME};
     info.dynamicRendering = true;
+    info.synchronization2 = true;
     info.queueFamilies = {{0, true, true}};
     info.surfaceSupport = true;
     info.type = sparrow::rhi::DeviceType::DiscreteGpu;
@@ -48,6 +49,11 @@ PhysicalDeviceInfo MissingDynamicRendering(PhysicalDeviceInfo info) {
     return info;
 }
 
+PhysicalDeviceInfo MissingSynchronization2(PhysicalDeviceInfo info) {
+    info.synchronization2 = false;
+    return info;
+}
+
 PhysicalDeviceInfo MissingGraphics(PhysicalDeviceInfo info) {
     info.queueFamilies = {{0, false, true}};
     return info;
@@ -70,7 +76,7 @@ PhysicalDeviceInfo NamedMissing(std::string name) {
 
 SP_TEST(selector_rejects_each_missing_requirement) {
     auto base = CapableDiscreteGpu();
-    for (auto mutation : {MissingApi13, MissingSwapchain, MissingDynamicRendering, MissingGraphics, MissingPresent}) {
+    for (auto mutation : {MissingApi13, MissingSwapchain, MissingDynamicRendering, MissingSynchronization2, MissingGraphics, MissingPresent}) {
         auto result = sparrow::vulkan::Evaluate(mutation(base));
         SP_CHECK(!result.suitable && !result.reasons.empty());
     }

@@ -49,7 +49,15 @@ public:
     void CmdDraw(VkCommandBuffer, std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t) override { events_.push_back("Draw"); }
     void CmdSetViewport(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkViewport*) override { events_.push_back("SetViewport"); }
     void CmdSetScissor(VkCommandBuffer, std::uint32_t, std::uint32_t, const VkRect2D*) override { events_.push_back("SetScissor"); }
-    void CmdPipelineBarrier(VkCommandBuffer, VkPipelineStageFlags, VkPipelineStageFlags, VkDependencyFlags, std::uint32_t, const VkMemoryBarrier*, std::uint32_t, const VkBufferMemoryBarrier*, std::uint32_t, const VkImageMemoryBarrier*) override { events_.push_back("PipelineBarrier"); }
+    void CmdPipelineBarrier2(VkCommandBuffer, const VkDependencyInfo& info) override {
+        events_.push_back("PipelineBarrier2");
+        for (std::uint32_t i = 0; i < info.bufferMemoryBarrierCount; ++i) {
+            bufferBarriers.push_back(info.pBufferMemoryBarriers[i]);
+        }
+        for (std::uint32_t i = 0; i < info.imageMemoryBarrierCount; ++i) {
+            imageBarriers.push_back(info.pImageMemoryBarriers[i]);
+        }
+    }
     void CmdCopyBuffer(VkCommandBuffer, VkBuffer, VkBuffer, const VkBufferCopy& region) override {
         bufferCopies.push_back(region);
     }
@@ -64,6 +72,8 @@ public:
     std::vector<std::uint32_t> dynamicOffsets;
     std::vector<VkBufferCopy> bufferCopies;
     std::vector<VkBufferImageCopy> imageCopies;
+    std::vector<VkBufferMemoryBarrier2> bufferBarriers;
+    std::vector<VkImageMemoryBarrier2> imageBarriers;
     std::vector<std::string> events_;
 };
 

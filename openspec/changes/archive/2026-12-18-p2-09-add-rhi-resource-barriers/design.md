@@ -31,4 +31,4 @@
 
 ## Validation
 
-`ctest --preset windows-msvc-debug -R "^rhi\.resource-barriers$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../docs/testing/phase-2-verification.md)。
+`ctest --preset windows-msvc-debug -R "^rhi\.resource-barriers$"` 为实施期间的改动范围测试。合并使用 `Compile` 门禁，验证分层见 [Phase 2 验证流程](../../../../docs/testing/phase-2-verification.md)。

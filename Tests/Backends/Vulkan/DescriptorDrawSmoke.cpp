@@ -32,21 +32,6 @@ std::vector<std::byte> ReadShader(const char* path) {
     return code;
 }
 
-void Transition(VkCommandBuffer command, VkImage image, VkImageLayout before, VkImageLayout after,
-    VkAccessFlags read, VkAccessFlags write, VkPipelineStageFlags src, VkPipelineStageFlags dst) {
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = read;
-    barrier.dstAccessMask = write;
-    barrier.oldLayout = before;
-    barrier.newLayout = after;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = image;
-    barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    vkCmdPipelineBarrier(command, src, dst, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-}
-
 sparrow::Result<void> Draw(VulkanDevice& device, std::uint32_t dynamicOffset,
     const std::vector<std::byte>& vertCode, const std::vector<std::byte>& fragCode) {
     auto vertex = device.CreateShaderModule({ShaderStage::Vertex, vertCode.data(), vertCode.size()});
@@ -108,16 +93,16 @@ sparrow::Result<void> Draw(VulkanDevice& device, std::uint32_t dynamicOffset,
     if (auto result = command.Begin(); !result) { return result.ErrorValue(); }
     const auto native = static_cast<VulkanCommandList&>(command).Handle();
     const auto image = static_cast<const VulkanTexture&>(*texture.Value()).Handle();
-    const auto color = static_cast<const VulkanTexture&>(*target.Value()).Handle();
-    Transition(native, image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
-        0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT);
+    if (auto result = command.Barrier({{}, {{texture.Value().get(), {}, ResourceState::Undefined, ResourceState::CopyDst}}, {}});
+        !result) { return result.ErrorValue(); }
     const VkClearColorValue white{{1.0f, 1.0f, 1.0f, 1.0f}};
     const VkImageSubresourceRange range{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdClearColorImage(native, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &white, 1, &range);
-    Transition(native, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-        VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
-    Transition(native, color, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        0, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT);
+    if (auto result = command.Barrier({{}, {
+        {texture.Value().get(), {}, ResourceState::CopyDst, ResourceState::ShaderRead},
+        {target.Value().get(), {}, ResourceState::Undefined, ResourceState::ColorAttachment}}, {}}); !result) {
+        return result.ErrorValue();
+    }
 
     RenderingDesc rendering;
     rendering.extent = {32, 16};

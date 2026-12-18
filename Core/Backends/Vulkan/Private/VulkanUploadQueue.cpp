@@ -8,9 +8,8 @@
 namespace sparrow::vulkan {
 
 struct VulkanUploadQueue::Copy {
-    std::shared_ptr<const void> target;
-    VkBuffer buffer = VK_NULL_HANDLE;
-    VkImage image = VK_NULL_HANDLE;
+    std::unique_ptr<VulkanBuffer> buffer;
+    std::unique_ptr<VulkanTexture> texture;
     VkBufferCopy bufferRegion{};
     VkBufferImageCopy imageRegion{};
     rhi::TextureUsage finalUsage = rhi::TextureUsage::None;
@@ -22,36 +21,6 @@ struct VulkanUploadQueue::InFlight {
     std::unique_ptr<VulkanCommandList> command;
     std::unique_ptr<rhi::IFence> fence;
 };
-
-namespace {
-
-struct ImageState {
-    VkImageLayout layout;
-    VkAccessFlags access;
-    VkPipelineStageFlags stage;
-};
-
-ImageState FinalImageState(rhi::TextureUsage usage) {
-    switch (usage) {
-        case rhi::TextureUsage::Sampled:
-            return {VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_ACCESS_SHADER_READ_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT};
-        case rhi::TextureUsage::Storage:
-            return {VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT};
-        case rhi::TextureUsage::CopySrc:
-            return {VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT};
-        case rhi::TextureUsage::ColorAttachment:
-            return {VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
-                VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT};
-        case rhi::TextureUsage::DepthAttachment:
-            return {VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-                VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT};
-        default:
-            return {VK_IMAGE_LAYOUT_UNDEFINED, 0, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT};
-    }
-}
-
-}  // namespace
 
 VulkanUploadQueue::VulkanUploadQueue(VulkanDevice& device, std::unique_ptr<VulkanCommandPool> pool)
     : device_(&device), pool_(std::move(pool)) {}
@@ -101,8 +70,7 @@ Result<void> VulkanUploadQueue::EnqueueBuffer(const rhi::IBuffer& target, std::u
     }
 
     Copy copy;
-    copy.target = buffer->RetainAllocation();
-    copy.buffer = buffer->Handle();
+    copy.buffer = buffer->RetainResource();
     copy.bufferRegion.dstOffset = offset;
     copy.bufferRegion.size = size;
     auto stagingOffset = Append(std::move(copy), size);
@@ -123,17 +91,16 @@ Result<void> VulkanUploadQueue::EnqueueTexture(const rhi::ITexture& target, cons
     if (!valid) {
         return valid.ErrorValue();
     }
-    const auto image = texture->Handle();
     for (const auto& request : pending_) {
         const auto& subresource = request.imageRegion.imageSubresource;
-        if (request.image == image && subresource.mipLevel == region.mipLevel && subresource.baseArrayLayer == region.arrayLayer) {
+        if (request.texture && request.texture->TrackingState(subresource.mipLevel, subresource.baseArrayLayer) ==
+            texture->TrackingState(region.mipLevel, region.arrayLayer)) {
             return Error{ErrorCode::InvalidArgument, "texture subresource is already queued"};
         }
     }
 
     Copy copy;
-    copy.target = texture->RetainStorage();
-    copy.image = image;
+    copy.texture = texture->RetainResource();
     copy.finalUsage = region.finalUsage;
     const auto aspect = target.Description().format == rhi::TextureFormat::D32Float ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     copy.imageRegion.imageSubresource = {static_cast<VkImageAspectFlags>(aspect), region.mipLevel, region.arrayLayer, 1};
@@ -152,45 +119,26 @@ Result<void> VulkanUploadQueue::EnqueueTexture(const rhi::ITexture& target, cons
     return {};
 }
 
-void VulkanUploadQueue::Record(VkCommandBuffer command, VkBuffer staging, const Copy& copy) {
+Result<void> VulkanUploadQueue::Record(VulkanCommandList& command, VkBuffer staging, const Copy& copy) {
+    using rhi::ResourceState;
     auto& api = device_->commandApi_;
-    if (copy.buffer != VK_NULL_HANDLE) {
-        api.CmdCopyBuffer(command, staging, copy.buffer, copy.bufferRegion);
-
-        VkBufferMemoryBarrier barrier{};
-        barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER;
-        barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
-        barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barrier.buffer = copy.buffer;
-        barrier.offset = copy.bufferRegion.dstOffset;
-        barrier.size = copy.bufferRegion.size;
-        api.CmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
-            0, 0, nullptr, 1, &barrier, 0, nullptr);
-        return;
+    if (copy.buffer) {
+        const auto before = command.StateChanges().Current(*copy.buffer->TrackingState());
+        if (auto transition = command.Barrier({{{copy.buffer.get(), before, ResourceState::CopyDst}}, {}, {}}); !transition) {
+            return transition.ErrorValue();
+        }
+        api.CmdCopyBuffer(command.Handle(), staging, copy.buffer->Handle(), copy.bufferRegion);
+        return {};
     }
 
     const auto& subresource = copy.imageRegion.imageSubresource;
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
-    barrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = copy.image;
-    barrier.subresourceRange = {subresource.aspectMask, subresource.mipLevel, 1, subresource.baseArrayLayer, 1};
-    api.CmdPipelineBarrier(command, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
-        0, 0, nullptr, 0, nullptr, 1, &barrier);
-    api.CmdCopyBufferToImage(command, staging, copy.image, copy.imageRegion);
-
-    const auto final = FinalImageState(copy.finalUsage);
-    barrier.oldLayout = barrier.newLayout;
-    barrier.newLayout = final.layout;
-    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    barrier.dstAccessMask = final.access;
-    api.CmdPipelineBarrier(command, VK_PIPELINE_STAGE_TRANSFER_BIT, final.stage, 0, 0, nullptr, 0, nullptr, 1, &barrier);
+    const rhi::TextureBarrierRange range{subresource.mipLevel, 1, subresource.baseArrayLayer, 1};
+    if (auto transition = command.Barrier({{}, {{copy.texture.get(), range, ResourceState::Undefined, ResourceState::CopyDst}}, {}});
+        !transition) {
+        return transition.ErrorValue();
+    }
+    api.CmdCopyBufferToImage(command.Handle(), staging, copy.texture->Handle(), copy.imageRegion);
+    return command.Barrier({{}, {{copy.texture.get(), range, ResourceState::CopyDst, rhi::detail::UploadFinalState(copy.finalUsage)}}, {}});
 }
 
 Result<rhi::UploadTicket> VulkanUploadQueue::Submit() {
@@ -215,9 +163,16 @@ Result<rhi::UploadTicket> VulkanUploadQueue::Submit() {
     if (auto begin = batch->command->Begin(); !begin) {
         return begin.ErrorValue();
     }
+    using rhi::ResourceState;
+    if (auto transition = batch->command->Barrier({{{batch->staging.get(), ResourceState::Undefined, ResourceState::CopySrc}}, {}, {}});
+        !transition) {
+        return transition.ErrorValue();
+    }
     const auto stagingHandle = static_cast<const VulkanBuffer&>(*batch->staging).Handle();
     for (const auto& copy : pending_) {
-        Record(batch->command->Handle(), stagingHandle, copy);
+        if (auto recorded = Record(*batch->command, stagingHandle, copy); !recorded) {
+            return recorded.ErrorValue();
+        }
     }
     if (auto end = batch->command->End(); !end) {
         return end.ErrorValue();

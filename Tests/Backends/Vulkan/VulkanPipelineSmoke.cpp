@@ -114,7 +114,7 @@ int main() {
     swapchainDesc.presentMode = sparrow::rhi::PresentMode::Fifo;
     swapchainDesc.extent = {640, 480};
     swapchainDesc.imageCount = 2;
-    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc);
+    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc, device.Value()->SwapchainImages());
     if (!swapchain) {
         return 2;
     }
@@ -146,20 +146,9 @@ int main() {
     auto commandList = device.Value()->CreateCommandList().Value();
     commandList->Begin();
 
-    // Transition the color attachment image to COLOR_ATTACHMENT_OPTIMAL.
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcAccessMask = 0;
-    barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-    barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = swapchain.Value()->Image(imageIndex);
-    barrier.subresourceRange = VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    vkCmdPipelineBarrier(static_cast<sparrow::vulkan::VulkanCommandList*>(commandList.get())->Handle(),
-                         VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
-                         0, nullptr, 0, nullptr, 1, &barrier);
+    if (!commandList->TransitionColorAttachment(swapchain.Value()->ColorImage(imageIndex), true)) {
+        return 2;
+    }
 
     sparrow::rhi::RenderingTarget target;
     target.extent = {640, 480};

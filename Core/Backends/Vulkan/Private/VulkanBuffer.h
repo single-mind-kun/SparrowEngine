@@ -4,6 +4,7 @@
 #include <Sparrow/RHI/Buffer.h>
 
 #include "VulkanAllocator.h"
+#include "../../../RHI/Private/ResourceStateTracking.h"
 
 #include <cstdint>
 #include <memory>
@@ -46,6 +47,8 @@ public:
     VkBuffer Handle() const;
     bool BelongsTo(const VulkanBufferContext* owner) const;
     std::shared_ptr<const VulkanBufferAllocation> RetainAllocation() const { return allocation_; }
+    std::shared_ptr<rhi::detail::ResourceStateSlot> TrackingState() const;
+    std::unique_ptr<VulkanBuffer> RetainResource() const;
 
 private:
     VulkanBuffer(std::shared_ptr<VulkanBufferAllocation> allocation, sparrow::rhi::BufferDesc desc);

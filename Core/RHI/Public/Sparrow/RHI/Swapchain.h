@@ -3,11 +3,19 @@
 #include <Sparrow/RHI/Types.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 namespace sparrow::rhi {
 
 class ISemaphore;
+enum class ResourceState;
+
+class ISwapchainImage {
+public:
+    virtual ~ISwapchainImage() = default;
+    virtual ResourceState CurrentState() const = 0;
+};
 
 enum class AcquireStatus {
     Success,
@@ -48,6 +56,8 @@ public:
     virtual std::uint32_t ImageCount() const = 0;
     virtual void* ColorView(std::uint32_t index) const = 0;
     virtual void* ColorImage(std::uint32_t index) const = 0;
+    // The reference carries identity and state. The swapchain owns the image's native lifetime.
+    virtual std::shared_ptr<const ISwapchainImage> ImageResource(std::uint32_t index) const = 0;
     virtual Extent2D Extent() const = 0;
     virtual const SwapchainDesc& Description() const = 0;
 

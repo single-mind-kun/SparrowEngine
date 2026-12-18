@@ -22,6 +22,7 @@ struct PhysicalDeviceInfo {
     std::uint32_t apiVersion = 0;
     std::vector<std::string> extensions;
     bool dynamicRendering = false;
+    bool synchronization2 = false;
     std::vector<QueueFamilyInfo> queueFamilies;
     bool surfaceSupport = false;
     sparrow::rhi::DeviceType type = sparrow::rhi::DeviceType::Other;

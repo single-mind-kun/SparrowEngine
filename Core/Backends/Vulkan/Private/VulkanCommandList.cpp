@@ -53,9 +53,10 @@ VulkanCommandPool::~VulkanCommandPool() {
 
 VulkanCommandList::VulkanCommandList(IVulkanCommandApi& api, IVulkanDeviceApi& deviceApi, VkDevice device,
     VulkanCommandPool& pool, VkCommandBuffer buffer, const VulkanTextureContext* textures,
-    std::uint32_t maxColorAttachments, const VulkanDescriptorContext* descriptors)
+    std::uint32_t maxColorAttachments, const VulkanDescriptorContext* descriptors,
+    const VulkanBufferContext* buffers, const VulkanSwapchainImages* swapchainImages)
     : api_(api), deviceApi_(deviceApi), device_(device), pool_(pool), buffer_(buffer), textures_(textures),
-      maxColorAttachments_(maxColorAttachments), descriptors_(descriptors) {}
+      buffers_(buffers), swapchainImages_(swapchainImages), maxColorAttachments_(maxColorAttachments), descriptors_(descriptors) {}
 
 VulkanCommandList::~VulkanCommandList() {
     if (buffer_ != VK_NULL_HANDLE) {
@@ -81,6 +82,7 @@ sparrow::Result<void> VulkanCommandList::Reset() {
     setLayouts_.clear();
     setsBound_.clear();
     retainedSets_.clear();
+    stateChanges_.Clear();
     return {};
 }
 
@@ -280,32 +282,6 @@ sparrow::Result<void> VulkanCommandList::Draw(std::uint32_t vertexCount, std::ui
         return Error{ErrorCode::InvalidState, "draw is missing resource sets"}.WithContext("Draw");
     }
     api_.CmdDraw(buffer_, vertexCount, instanceCount, firstVertex, firstInstance);
-    return {};
-}
-
-sparrow::Result<void> VulkanCommandList::TransitionColorAttachment(void* image, bool toRender) {
-    if (State() != sparrow::rhi::CommandListState::Recording) {
-        return sparrow::Error{sparrow::ErrorCode::InvalidState, "not recording"}.WithContext("VulkanCommandList::TransitionColorAttachment");
-    }
-    VkImageMemoryBarrier barrier{};
-    barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barrier.image = static_cast<VkImage>(image);
-    barrier.subresourceRange = VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    if (toRender) {
-        barrier.srcAccessMask = 0;
-        barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-        barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        api_.CmdPipelineBarrier(buffer_, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-    } else {
-        barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-        barrier.dstAccessMask = 0;
-        barrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-        barrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-        api_.CmdPipelineBarrier(buffer_, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
-    }
     return {};
 }
 

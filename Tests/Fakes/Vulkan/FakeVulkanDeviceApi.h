@@ -27,6 +27,8 @@ public:
             if (info->pNext != nullptr) {
                 const auto* dynamicRendering = static_cast<const VkPhysicalDeviceDynamicRenderingFeatures*>(info->pNext);
                 dynamicRenderingEnabled = dynamicRendering->dynamicRendering == VK_TRUE;
+                const auto* synchronization = static_cast<const VkPhysicalDeviceSynchronization2Features*>(dynamicRendering->pNext);
+                synchronization2Enabled = synchronization != nullptr && synchronization->synchronization2 == VK_TRUE;
             }
         }
         if (createResult == VK_SUCCESS) {
@@ -68,6 +70,7 @@ public:
     VkResult createResult = VK_SUCCESS;
     std::vector<std::string> enabledExtensions;
     bool dynamicRenderingEnabled = false;
+    bool synchronization2Enabled = false;
     bool samplerAnisotropyEnabled = false;
     int createDeviceCalls = 0;
     std::vector<std::string>* allocationLifecycle = nullptr;

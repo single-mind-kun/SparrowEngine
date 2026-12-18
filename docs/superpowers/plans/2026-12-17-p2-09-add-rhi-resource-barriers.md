@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-09-add-rhi-resource-barriers/proposal.md)约定的资源状态与屏障。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-09-add-rhi-resource-barriers/proposal.md)约定的资源状态与屏障。
 
 **Architecture** 按 graphics queue 的提交顺序维护资源状态。CommandList 保存局部状态差分，Submit 校验起始状态，直到原生提交成功才合并。使用 Vulkan 同步 2 映射，作为 Phase 2 的 Vulkan 适配条件。
 

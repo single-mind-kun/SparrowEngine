@@ -73,7 +73,7 @@ int main() {
     swapchainDesc.presentMode = sparrow::rhi::PresentMode::Fifo;
     swapchainDesc.extent = {640, 480};
     swapchainDesc.imageCount = 2;
-    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc);
+    auto swapchain = sparrow::vulkan::VulkanSwapchain::Create(swapchainApi, device.Value()->Handle(), backend.Value()->SurfaceHandle(), plan.Value().graphicsFamily, plan.Value().presentFamily, swapchainDesc, device.Value()->SwapchainImages());
     if (!swapchain) {
         return 2;
     }
@@ -90,41 +90,20 @@ int main() {
             return 2;
         }
         auto token = std::move(begin.Value().token).value();
-        auto status = renderer.EndFrame(std::move(token), [&](sparrow::rhi::ICommandList& commandList, std::uint32_t imageIndex) {
-            VkImageMemoryBarrier barrier{};
-            barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            barrier.srcAccessMask = 0;
-            barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-            barrier.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-            barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            barrier.image = swapchain.Value()->Image(imageIndex);
-            barrier.subresourceRange = VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            vkCmdPipelineBarrier(static_cast<sparrow::vulkan::VulkanCommandList*>(&commandList)->Handle(),
-                                 VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, 0,
-                                 0, nullptr, 0, nullptr, 1, &barrier);
+        auto status = renderer.EndFrame(std::move(token), [&](sparrow::rhi::ICommandList& commandList,
+            std::uint32_t imageIndex) -> sparrow::Result<void> {
+            using sparrow::rhi::ResourceState;
+            const auto image = swapchain.Value()->ImageResource(imageIndex);
+            if (auto result = commandList.Barrier({{}, {}, {{image, image->CurrentState(), ResourceState::ColorAttachment}}}); !result) {
+                return result.ErrorValue();
+            }
 
             sparrow::rhi::RenderingTarget target;
             target.extent = {640, 480};
             target.colorView = swapchain.Value()->ImageView(imageIndex);
-            commandList.BeginRendering(target);
-            commandList.EndRendering();
-
-            VkImageMemoryBarrier presentBarrier{};
-            presentBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            presentBarrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
-            presentBarrier.dstAccessMask = 0;
-            presentBarrier.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
-            presentBarrier.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-            presentBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            presentBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-            presentBarrier.image = swapchain.Value()->Image(imageIndex);
-            presentBarrier.subresourceRange = VkImageSubresourceRange{VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            vkCmdPipelineBarrier(static_cast<sparrow::vulkan::VulkanCommandList*>(&commandList)->Handle(),
-                                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0,
-                                 0, nullptr, 0, nullptr, 1, &presentBarrier);
-            return sparrow::Result<void>{};
+            if (auto result = commandList.BeginRendering(target); !result) { return result.ErrorValue(); }
+            if (auto result = commandList.EndRendering(); !result) { return result.ErrorValue(); }
+            return commandList.Barrier({{}, {}, {{image, ResourceState::ColorAttachment, ResourceState::Present}}});
         });
         if (!status) {
             return 2;

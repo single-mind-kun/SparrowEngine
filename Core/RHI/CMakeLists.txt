@@ -3,6 +3,7 @@ add_library(sparrow_rhi STATIC
     Private/BindingLayout.cpp
     Private/RenderingCommands.cpp
     Private/ResourceBinding.cpp
+    Private/ResourceBarrier.cpp
     Private/ResourceView.cpp
     Private/Sampler.cpp
     Private/Texture.cpp

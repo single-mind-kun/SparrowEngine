@@ -549,6 +549,18 @@ sparrow_enable_warnings(sparrow_phase2_render_targets)
 add_test(NAME rhi.render-targets COMMAND sparrow_phase2_render_targets)
 set_tests_properties(rhi.render-targets PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_resource_views
+    RHI/ResourceViewsTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_resource_views PRIVATE cxx_std_17)
+target_include_directories(sparrow_phase2_resource_views PRIVATE "${vulkan_backend_private_include}")
+target_link_libraries(sparrow_phase2_resource_views PRIVATE sparrow::backend_vulkan Vulkan::Vulkan)
+sparrow_enable_warnings(sparrow_phase2_resource_views)
+add_test(NAME rhi.resource-views COMMAND sparrow_phase2_resource_views)
+set_tests_properties(rhi.resource-views PROPERTIES LABELS "unit;contract")
+
 add_executable(sparrow_vulkan_offscreen_render_smoke
     Backends/Vulkan/OffscreenRenderSmoke.cpp
 )

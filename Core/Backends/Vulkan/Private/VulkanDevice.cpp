@@ -1,4 +1,5 @@
 #include "VulkanDevice.h"
+#include "VulkanResourceView.h"
 
 #include <string>
 #include <utility>
@@ -69,12 +70,15 @@ sparrow::Result<std::unique_ptr<VulkanDevice>> VulkanDevice::Create(
     bufferApi.GetPhysicalDeviceMemoryProperties(owner->physicalDevice_, &owner->memoryProperties_);
     owner->textures_ = std::make_shared<VulkanTextureContext>(
         textureApi, bufferApi, device, owner->physicalDevice_, owner->memoryProperties_);
+    owner->buffers_ = std::make_shared<VulkanBufferContext>();
     owner->samplers_ = std::make_shared<VulkanSamplerContext>(
         samplerApi, device, info.samplerAnisotropy, info.maxSamplerAnisotropy);
     VkPhysicalDeviceProperties properties{};
     bufferApi.GetPhysicalDeviceProperties(owner->physicalDevice_, &properties);
     owner->nonCoherentAtomSize_ = properties.limits.nonCoherentAtomSize;
     owner->maxColorAttachments_ = properties.limits.maxColorAttachments;
+    owner->constantViewLimits_ = {properties.limits.minUniformBufferOffsetAlignment, properties.limits.maxUniformBufferRange};
+    owner->storageViewLimits_ = {properties.limits.minStorageBufferOffsetAlignment, properties.limits.maxStorageBufferRange};
 
     return owner;
 }
@@ -96,6 +100,9 @@ VulkanDevice::~VulkanDevice() {
         commandPool_.reset();
         if (textures_) {
             textures_->Close();
+        }
+        if (buffers_) {
+            buffers_->Close();
         }
         if (samplers_) {
             samplers_->Close();
@@ -162,7 +169,7 @@ sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> VulkanDevice::CreateBuff
     if (!validation) {
         return validation.ErrorValue();
     }
-    auto buffer = VulkanBuffer::Create(bufferApi_, device_, memoryProperties_, nonCoherentAtomSize_, desc);
+    auto buffer = VulkanBuffer::Create(bufferApi_, device_, memoryProperties_, nonCoherentAtomSize_, desc, buffers_);
     if (!buffer) {
         return buffer.ErrorValue();
     }
@@ -180,6 +187,31 @@ Result<std::unique_ptr<rhi::ITextureView>> VulkanDevice::CreateTextureView(
 
 Result<std::unique_ptr<rhi::ISampler>> VulkanDevice::CreateSampler(const rhi::SamplerDesc& desc) {
     return VulkanSampler::Create(samplers_, desc);
+}
+
+Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
+    const rhi::ITextureView& view, rhi::ResourceViewType type) {
+    const auto* owned = dynamic_cast<const VulkanTextureView*>(&view);
+    if (owned == nullptr || !owned->BelongsTo(textures_.get())) {
+        return Error{ErrorCode::InvalidHandle, "image view is invalid or from another device"}.WithContext("CreateResourceView");
+    }
+    if (auto result = rhi::ValidateTextureResourceView(view, type); !result) {
+        return result.ErrorValue();
+    }
+    return std::unique_ptr<rhi::IResourceView>(std::make_unique<VulkanResourceView>(type, owned->RetainStorage()));
+}
+
+Result<std::unique_ptr<rhi::IResourceView>> VulkanDevice::CreateResourceView(
+    const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) {
+    const auto* owned = dynamic_cast<const VulkanBuffer*>(&buffer);
+    if (owned == nullptr || !owned->BelongsTo(buffers_.get())) {
+        return Error{ErrorCode::InvalidHandle, "buffer is invalid or from another device"}.WithContext("CreateResourceView");
+    }
+    const auto limits = desc.type == rhi::ResourceViewType::ConstantBuffer ? constantViewLimits_ : storageViewLimits_;
+    if (auto result = rhi::ValidateBufferResourceView(buffer, desc, limits); !result) {
+        return result.ErrorValue();
+    }
+    return std::unique_ptr<rhi::IResourceView>(std::make_unique<VulkanResourceView>(desc, owned->RetainAllocation()));
 }
 
 sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> VulkanDevice::CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) {

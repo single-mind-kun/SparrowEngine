@@ -28,6 +28,7 @@ VkFormat ToVkTextureFormat(rhi::TextureFormat format);
 
 class VulkanTextureContext;
 struct VulkanTextureStorage;
+struct VulkanTextureViewStorage;
 
 class VulkanTexture final : public rhi::ITexture {
 public:
@@ -42,20 +43,17 @@ private:
 
 class VulkanTextureView final : public rhi::ITextureView {
 public:
-    ~VulkanTextureView() override;
-    const rhi::TextureViewDesc& Description() const override { return desc_; }
+    const rhi::TextureViewDesc& Description() const override;
     const rhi::TextureDesc& TextureDescription() const override;
-    VkImageView Handle() const { return view_; }
+    VkImageView Handle() const;
     bool BelongsTo(const VulkanTextureContext* owner) const;
+    std::shared_ptr<const VulkanTextureViewStorage> RetainStorage() const { return storage_; }
 
 private:
     friend class VulkanTextureContext;
-    VulkanTextureView(std::shared_ptr<VulkanTextureStorage> texture, const rhi::TextureViewDesc& desc);
-    void DestroyNative();
+    explicit VulkanTextureView(std::shared_ptr<VulkanTextureViewStorage> storage);
 
-    std::shared_ptr<VulkanTextureStorage> texture_;
-    rhi::TextureViewDesc desc_;
-    VkImageView view_ = VK_NULL_HANDLE;
+    std::shared_ptr<VulkanTextureViewStorage> storage_;
 };
 
 class VulkanTextureContext {
@@ -72,7 +70,7 @@ public:
 
 private:
     friend struct VulkanTextureStorage;
-    friend class VulkanTextureView;
+    friend struct VulkanTextureViewStorage;
 
     IVulkanTextureApi& api_;
     IVulkanBufferApi& memoryApi_;
@@ -81,7 +79,7 @@ private:
     VkPhysicalDeviceMemoryProperties memoryProperties_;
     std::mutex mutex_;
     std::unordered_set<VulkanTextureStorage*> textures_;
-    std::unordered_set<VulkanTextureView*> views_;
+    std::unordered_set<VulkanTextureViewStorage*> views_;
 };
 
 }  // namespace sparrow::vulkan

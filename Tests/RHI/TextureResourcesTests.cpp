@@ -150,6 +150,20 @@ SP_TEST(vulkan_texture_bind_failure_frees_allocated_image_and_memory) {
     SP_CHECK(fixture.bufferApi.events_ == std::vector<std::string>{"AllocateMemory", "FreeMemory"});
 }
 
+SP_TEST(vulkan_sampled_resource_view_owns_the_native_view_and_image) {
+    DeviceFixture fixture;
+    auto device = fixture.CreateDevice();
+    auto texture = device->CreateTexture(CubeDesc()).Value();
+    auto imageView = device->CreateTextureView(*texture, {}).Value();
+    auto resource = device->CreateResourceView(*imageView, ResourceViewType::SampledTexture);
+    SP_CHECK(resource && !resource.Value()->BufferRange());
+    imageView.reset();
+    texture.reset();
+    SP_CHECK(fixture.textureApi.events == std::vector<std::string>{"image", "view"});
+    resource.Value().reset();
+    SP_CHECK(fixture.textureApi.events == std::vector<std::string>{"image", "view", "destroy-view", "destroy-image"});
+}
+
 SP_TEST(vulkan_texture_rejects_unsupported_format_and_view_failures_leave_image_valid) {
     DeviceFixture fixture;
     auto device = fixture.CreateDevice();

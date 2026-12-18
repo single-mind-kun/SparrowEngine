@@ -51,6 +51,8 @@ public:
     sparrow::Result<std::unique_ptr<sparrow::rhi::IBuffer>> CreateBuffer(const sparrow::rhi::BufferDesc& desc) override;
     Result<std::unique_ptr<rhi::ITexture>> CreateTexture(const rhi::TextureDesc& desc) override;
     Result<std::unique_ptr<rhi::ITextureView>> CreateTextureView(const rhi::ITexture& texture, const rhi::TextureViewDesc& desc) override;
+    Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::ITextureView& view, rhi::ResourceViewType type) override;
+    Result<std::unique_ptr<rhi::IResourceView>> CreateResourceView(const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) override;
     Result<std::unique_ptr<rhi::ISampler>> CreateSampler(const rhi::SamplerDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IShaderModule>> CreateShaderModule(const sparrow::rhi::ShaderModuleDesc& desc) override;
     sparrow::Result<std::unique_ptr<sparrow::rhi::IGraphicsPipeline>> CreateGraphicsPipeline(const sparrow::rhi::GraphicsPipelineDesc& desc) override;
@@ -70,11 +72,14 @@ private:
     std::shared_ptr<std::atomic<bool>> alive_;
     std::unique_ptr<VulkanCommandPool> commandPool_;
     std::shared_ptr<VulkanTextureContext> textures_;
+    std::shared_ptr<VulkanBufferContext> buffers_;
     std::shared_ptr<VulkanSamplerContext> samplers_;
     VkPhysicalDevice physicalDevice_ = VK_NULL_HANDLE;
     VkPhysicalDeviceMemoryProperties memoryProperties_{};
     std::uint64_t nonCoherentAtomSize_ = 1;
     std::uint32_t maxColorAttachments_ = 0;
+    rhi::BufferViewLimits constantViewLimits_{1, 0};
+    rhi::BufferViewLimits storageViewLimits_{1, 0};
 };
 
 }  // namespace sparrow::vulkan

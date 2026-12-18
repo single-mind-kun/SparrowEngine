@@ -7,12 +7,14 @@
 
 namespace sparrow::rhi {
 
-// MVP Buffer usage bitmask。
+// Buffer usage bitmask。
 enum class BufferUsage : std::uint32_t {
     None = 0,
     Vertex = 1u << 0,
     CopySrc = 1u << 1,
     CopyDst = 1u << 2,
+    Constant = 1u << 3,
+    Storage = 1u << 4,
 };
 
 inline BufferUsage operator|(BufferUsage a, BufferUsage b) {
@@ -55,8 +57,10 @@ inline sparrow::Result<void> ValidateBufferDesc(const BufferDesc& desc) {
     if (desc.size == 0) {
         return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "buffer size must be non-zero"}.WithContext("ValidateBufferDesc");
     }
-    if (desc.usage == BufferUsage::None) {
-        return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "buffer usage must not be empty"}.WithContext("ValidateBufferDesc");
+    const auto supported = BufferUsage::Vertex | BufferUsage::CopySrc | BufferUsage::CopyDst |
+        BufferUsage::Constant | BufferUsage::Storage;
+    if (desc.usage == BufferUsage::None || (desc.usage & supported) != desc.usage) {
+        return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "invalid buffer usage"}.WithContext("ValidateBufferDesc");
     }
     if (desc.access != MemoryAccess::CpuToGpu) {
         return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "unsupported memory access"}.WithContext("ValidateBufferDesc");

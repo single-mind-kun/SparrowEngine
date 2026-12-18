@@ -11,8 +11,9 @@ namespace sparrow::test {
 // CPU-only Vulkan buffer 替身。
 class FakeVulkanBufferApi : public sparrow::vulkan::IVulkanBufferApi {
 public:
-    VkResult CreateBuffer(VkDevice, const VkBufferCreateInfo*, VkBuffer* out) override {
+    VkResult CreateBuffer(VkDevice, const VkBufferCreateInfo* info, VkBuffer* out) override {
         events_.push_back("CreateBuffer");
+        lastUsage = info->usage;
         *out = reinterpret_cast<VkBuffer>(0x1);
         return VK_SUCCESS;
     }
@@ -46,12 +47,21 @@ public:
     void GetPhysicalDeviceProperties(VkPhysicalDevice, VkPhysicalDeviceProperties* out) override {
         out->limits.nonCoherentAtomSize = atomSize;
         out->limits.maxColorAttachments = 8;
+        out->limits.minUniformBufferOffsetAlignment = constantBufferAlignment;
+        out->limits.minStorageBufferOffsetAlignment = storageBufferAlignment;
+        out->limits.maxUniformBufferRange = constantBufferMaxRange;
+        out->limits.maxStorageBufferRange = storageBufferMaxRange;
     }
 
     std::vector<std::byte> mappedStorage = std::vector<std::byte>(4096);
     VkPhysicalDeviceMemoryProperties memoryProperties{};
     std::uint32_t memoryTypeBits = 0b110;
     std::uint64_t atomSize = 1;
+    VkDeviceSize constantBufferAlignment = 1;
+    VkDeviceSize storageBufferAlignment = 1;
+    std::uint32_t constantBufferMaxRange = 65536;
+    std::uint32_t storageBufferMaxRange = 1u << 27;
+    VkBufferUsageFlags lastUsage = 0;
     int mapCalls = 0;
     std::uint64_t flushOffset = 0;
     std::uint64_t flushSize = 0;

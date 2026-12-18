@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -257,7 +258,8 @@ private:
 class FakeBuffer : public FakeRhiObject, public sparrow::rhi::IBuffer {
 public:
     FakeBuffer(std::uint64_t owner, sparrow::rhi::BufferDesc desc)
-        : FakeRhiObject(owner), desc_(desc), bytes_(desc.size, std::byte{0}) {}
+        : FakeRhiObject(owner), desc_(desc),
+          bytes_(std::make_shared<std::vector<std::byte>>(desc.size, std::byte{0})) {}
 
     std::uint64_t Size() const override { return desc_.size; }
     sparrow::rhi::BufferUsage Usage() const override { return desc_.usage; }
@@ -269,16 +271,18 @@ public:
         if (offset > desc_.size || size > desc_.size - offset) {
             return sparrow::Error{sparrow::ErrorCode::OutOfRange, "upload out of range"}.WithContext("FakeBuffer::Upload");
         }
-        std::memcpy(bytes_.data() + offset, data, size);
+        std::memcpy(bytes_->data() + offset, data, size);
         return {};
     }
 
-    const std::vector<std::byte>& Bytes() const { return bytes_; }
+    const std::vector<std::byte>& Bytes() const { return *bytes_; }
+    std::shared_ptr<const std::vector<std::byte>> RetainStorage() const { return bytes_; }
+    bool IsValid() const { return valid_; }
     void Invalidate() { valid_ = false; }
 
 private:
     sparrow::rhi::BufferDesc desc_;
-    std::vector<std::byte> bytes_;
+    std::shared_ptr<std::vector<std::byte>> bytes_;
     bool valid_ = true;
 };
 

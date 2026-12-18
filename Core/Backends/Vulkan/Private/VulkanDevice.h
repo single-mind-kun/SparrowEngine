@@ -52,6 +52,7 @@ public:
     std::unique_ptr<VulkanQueue> CreateVulkanPresentQueue();
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::IQueue>> CreateGraphicsQueue() override;
+    Result<std::unique_ptr<rhi::IQueue>> CreatePresentQueue() override;
     Result<std::unique_ptr<rhi::IUploadQueue>> CreateUploadQueue() override;
 
     sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> CreateCommandList() override;

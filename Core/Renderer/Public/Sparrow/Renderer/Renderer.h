@@ -7,11 +7,11 @@
 #include <Sparrow/RHI/Swapchain.h>
 #include <Sparrow/Renderer/AssetReader.h>
 
-#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace sparrow::renderer {
 
@@ -55,7 +55,7 @@ public:
 
     bool IsValid() const { return valid_; }
     std::uint32_t ImageIndex() const { return imageIndex_; }
-    sparrow::rhi::ICommandList* CommandList() const { return commandList_; }
+    sparrow::rhi::ICommandList* CommandList() const { return valid_ ? commandList_ : nullptr; }
 
 private:
     friend class Renderer;
@@ -77,14 +77,22 @@ struct BeginFrameResult {
 
 using EncodeFn = std::function<sparrow::Result<void>(sparrow::rhi::ICommandList&, std::uint32_t imageIndex)>;
 
-// 双帧 Renderer：编排 Acquire/record/submit/present，不负责具体 Pass 编码。
+struct RendererConfig {
+    std::uint32_t frameSlots = 2;
+};
+
+// Renderer 编排 Acquire、录制、提交与呈现。依赖对象须比 Renderer 晚释放。
 class Renderer {
 public:
     Renderer(sparrow::rhi::ISwapchain* swapchain, sparrow::rhi::IDevice* device, sparrow::rhi::IQueue* queue);
     ~Renderer();
 
+    static Result<std::unique_ptr<Renderer>> Create(sparrow::rhi::ISwapchain* swapchain, sparrow::rhi::IDevice* device,
+        sparrow::rhi::IQueue* graphicsQueue, const RendererConfig& config = {}, sparrow::rhi::IQueue* presentQueue = nullptr);
+
     sparrow::Result<BeginFrameResult> BeginFrame();
     sparrow::Result<FrameStatus> EndFrame(FrameToken&& token, EncodeFn encode);
+    Result<void> RetainForFrame(const FrameToken& token, std::shared_ptr<const void> resource);
 
     sparrow::Result<void> InitializeMvpTriangle(IAssetReader& assetReader);
     sparrow::Result<FrameStatus> RenderFrame();
@@ -104,19 +112,31 @@ private:
         std::unique_ptr<sparrow::rhi::ICommandList> commandList;
         std::unique_ptr<sparrow::rhi::IFence> fence;
         std::unique_ptr<sparrow::rhi::ISemaphore> imageAvailable;
-        std::unique_ptr<sparrow::rhi::ISemaphore> renderFinished;
+        std::vector<std::shared_ptr<const void>> retained;
+        bool inFlight = false;
+        bool fenceNeedsReset = false;
+        bool acquirePending = false;
     };
+
+    Renderer(sparrow::rhi::ISwapchain* swapchain, sparrow::rhi::IDevice* device, sparrow::rhi::IQueue* graphicsQueue,
+        sparrow::rhi::IQueue* presentQueue);
+    Result<void> Initialize(const RendererConfig& config);
+    Result<void> RefreshPresentSemaphores();
+    Result<void> Retire(FrameContext& context);
+    Result<void> Drain();
+    bool Owns(const FrameToken& token) const;
 
     sparrow::rhi::ISwapchain* swapchain_;
     sparrow::rhi::IDevice* device_;
     sparrow::rhi::IQueue* queue_;
-    std::array<FrameContext, 2> contexts_;
+    sparrow::rhi::IQueue* presentQueue_;
+    std::vector<FrameContext> contexts_;
+    std::vector<std::unique_ptr<sparrow::rhi::ISemaphore>> renderFinished_;
     std::uint32_t currentIndex_ = 0;
     std::uint64_t generation_ = 0;
     std::uint64_t frameCount_ = 0;
     bool frameOpen_ = false;
-    bool failed_ = false;
-    std::array<bool, 2> contextUsed_{false, false};
+    std::optional<Error> initializationError_;
     std::unique_ptr<TrianglePass> trianglePass_;
     SwapchainFactory swapchainFactory_;
     RendererState state_ = RendererState::Active;

@@ -17,9 +17,9 @@ struct QueueSubmitDesc {
     IFence* completionFence = nullptr;
 };
 
-// 公共层提交校验：空批次、非 Executable 命令、空同步对象。
+// 无命令的提交可以消费等待信号。完全没有命令或等待的批次无效。
 inline sparrow::Result<void> ValidateQueueSubmit(const QueueSubmitDesc& desc) {
-    if (desc.commandLists.empty()) {
+    if (desc.commandLists.empty() && desc.waitSemaphores.empty()) {
         return sparrow::Error{sparrow::ErrorCode::InvalidArgument, "empty command batch"}.WithContext("ValidateQueueSubmit");
     }
     for (const ICommandList* command : desc.commandLists) {

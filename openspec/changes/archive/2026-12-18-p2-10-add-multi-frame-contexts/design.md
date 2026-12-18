@@ -22,7 +22,7 @@
 
 - **可配置 frame slots**。增加受检创建入口和 RendererConfig；默认构造路径保持两帧。使用 vector<FrameContext>；仅在准备好 Submit 后重置 fence，提交失败时禁止将未提交 fence 当作 in-flight。
 - **每图像呈现同步**。区分 graphics fence 和 present queue 完成；正常 frame loop 不 WaitIdle，重建/关闭时走显式队列 drain 后销毁旧代资源。
-- **延迟回收与失败**。在 slot 挂载回收对象，用现有 FrameToken generation 检查；GPU smoke 验证带上传与 barrier 的读写路径，另运行 300 帧和 resize。
+- **延迟回收与失败**。在 slot 挂载回收对象，用现有 FrameToken generation 检查。关闭中断的帧时，图形队列以仅等待的提交消费已获取图像的 semaphore。GPU smoke 复用 descriptor 绘制与 shader，批量上传后回读像素，另运行 300 帧和 resize。
 
 ## Risks / Trade-offs
 
@@ -31,4 +31,4 @@
 
 ## Validation
 
-`ctest --preset windows-msvc-debug -R "^rhi\.multi-frame-contexts$"` 为实施期间的改动范围测试。合并使用 `Frames` 门禁，验证分层见 [Phase 2 验证流程](../../../docs/testing/phase-2-verification.md)。
+`ctest --preset windows-msvc-debug -R "^rhi\.multi-frame-contexts$"` 为实施期间的改动范围测试。合并使用 `Frames` 门禁，验证分层见 [Phase 2 验证流程](../../../../docs/testing/phase-2-verification.md)。

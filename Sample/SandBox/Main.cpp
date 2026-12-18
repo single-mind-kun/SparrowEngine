@@ -143,23 +143,31 @@ int main(int argc, char** argv) {
     }
 
     auto queue = device.Value()->CreateGraphicsQueue();
-    if (!queue) {
+    auto presentQueue = device.Value()->CreatePresentQueue();
+    if (!queue || !presentQueue) {
         backend.Value()->ReleaseSwapchain();
         return kExitInit;
     }
 
-    sparrow::renderer::Renderer renderer(swapchain.Value(), device.Value().get(), queue.Value().get());
+    auto createdRenderer = sparrow::renderer::Renderer::Create(
+        swapchain.Value(), device.Value().get(), queue.Value().get(), {}, presentQueue.Value().get());
+    if (!createdRenderer) {
+        std::fprintf(stderr, "SandBox: %s\n", createdRenderer.ErrorValue().message.c_str());
+        backend.Value()->ReleaseSwapchain();
+        return kExitInit;
+    }
+    auto renderer = std::move(createdRenderer).Value();
 
     auto* backendPtr = backend.Value().get();
-    renderer.SetSwapchainFactory([backendPtr](const sparrow::rhi::SwapchainDesc& desc) -> sparrow::Result<sparrow::rhi::ISwapchain*> {
+    renderer->SetSwapchainFactory([backendPtr](const sparrow::rhi::SwapchainDesc& desc) -> sparrow::Result<sparrow::rhi::ISwapchain*> {
         return backendPtr->CreateSwapchain(desc);
     });
 
     FileAssetReader assets(sparrow::sandbox::AssetRootCandidates(ExecutableDir(), assetRoot));
-    auto init = renderer.InitializeMvpTriangle(assets);
+    auto init = renderer->InitializeMvpTriangle(assets);
     if (!init) {
         std::fprintf(stderr, "SandBox: %s\n", init.ErrorValue().message.c_str());
-        queue.Value()->WaitIdle();
+        renderer.reset();
         backend.Value()->ReleaseSwapchain();
         return kExitInit;
     }
@@ -169,12 +177,12 @@ int main(int argc, char** argv) {
         window.Value()->PollEvents();
         for (auto& event : window.Value()->DrainEvents()) {
             if (auto* resize = std::get_if<sparrow::platform::FramebufferResizeEvent>(&event)) {
-                renderer.OnFramebufferExtent({resize->extent.width, resize->extent.height});
+                renderer->OnFramebufferExtent({resize->extent.width, resize->extent.height});
             }
         }
-        auto status = renderer.RenderFrame();
+        auto status = renderer->RenderFrame();
         if (!status) {
-            queue.Value()->WaitIdle();
+            renderer.reset();
             backend.Value()->ReleaseSwapchain();
             return kExitRuntime;
         }
@@ -186,7 +194,7 @@ int main(int argc, char** argv) {
         }
     }
 
-    queue.Value()->WaitIdle();
+    renderer.reset();
     const auto errorCount = backend.Value()->DiagnosticsErrorCount();
     backend.Value()->ReleaseSwapchain();
 

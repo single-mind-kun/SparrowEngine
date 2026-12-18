@@ -23,4 +23,4 @@
 ## Impact
 
 - 直接前置为 P2.C06、P2.C09，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/Renderer/Public/Sparrow/Renderer/Renderer.h`、`Core/Renderer/Private/Renderer.cpp`、`Tests/Renderer/RendererTests.cpp`、`Core/Backends/Vulkan/Private/VulkanSwapchain.cpp`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-10-add-multi-frame-contexts.md)。
+- 代码入口包括 `Core/Renderer/Public/Sparrow/Renderer/Renderer.h`、`Core/Renderer/Private/Renderer.cpp`、`Tests/Renderer/RendererTests.cpp`、`Core/Backends/Vulkan/Private/VulkanSwapchain.cpp`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-10-add-multi-frame-contexts.md)。

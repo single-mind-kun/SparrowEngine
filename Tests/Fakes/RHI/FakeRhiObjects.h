@@ -247,6 +247,7 @@ public:
     explicit FakeFence(std::uint64_t owner) : FakeRhiObject(owner) {}
 
     sparrow::rhi::FenceWaitStatus Wait(std::uint64_t) override {
+        ++waitCalls;
         if (signaled_) {
             for (const auto& command : commands_) {
                 command->state = rhi::CommandListState::Executable;
@@ -263,6 +264,7 @@ public:
         if (!signaled_) {
             return sparrow::Error{sparrow::ErrorCode::InvalidState, "cannot reset an unsignaled fence"}.WithContext("FakeFence::Reset");
         }
+        ++resetCalls;
         signaled_ = false;
         return {};
     }
@@ -274,6 +276,8 @@ public:
     void Associate(FakeCommandList* command) { commands_.push_back(command->Completion()); }
 
     sparrow::rhi::FenceWaitStatus waitResult = sparrow::rhi::FenceWaitStatus::Timeout;
+    int waitCalls = 0;
+    int resetCalls = 0;
     bool valid_ = true;
 
 private:
@@ -316,8 +320,12 @@ private:
 
 class FakeSwapchain : public sparrow::rhi::ISwapchain {
 public:
-    explicit FakeSwapchain(std::uint64_t owner = 0)
-        : images_{std::make_shared<FakeSwapchainImage>(owner), std::make_shared<FakeSwapchainImage>(owner)} {
+    explicit FakeSwapchain(std::uint64_t owner = 0, std::uint32_t imageCount = 2) {
+        description.imageCount = imageCount;
+        images_.reserve(imageCount);
+        for (std::uint32_t i = 0; i < imageCount; ++i) {
+            images_.push_back(std::make_shared<FakeSwapchainImage>(owner));
+        }
         for (const auto& image : images_) {
             FakeSwapchainImage::Register(image);
         }
@@ -335,7 +343,7 @@ public:
         }
         return result;
     }
-    std::uint32_t ImageCount() const override { return 2; }
+    std::uint32_t ImageCount() const override { return static_cast<std::uint32_t>(images_.size()); }
     void* ColorView(std::uint32_t) const override { return colorView; }
     void* ColorImage(std::uint32_t index) const override { return index < images_.size() ? images_[index].get() : nullptr; }
     std::shared_ptr<const rhi::ISwapchainImage> ImageResource(std::uint32_t index) const override {
@@ -484,14 +492,25 @@ public:
     explicit FakeQueue(std::uint64_t owner, std::shared_ptr<std::mutex> submitMutex = std::make_shared<std::mutex>())
         : FakeRhiObject(owner), submitMutex_(std::move(submitMutex)) {}
 
-    sparrow::Result<void> WaitIdle() override { return {}; }
+    sparrow::Result<void> WaitIdle() override {
+        ++waitIdleCalls;
+        return {};
+    }
 
-    sparrow::rhi::PresentStatus Present(const sparrow::rhi::ISwapchain*, std::uint32_t, const sparrow::rhi::ISemaphore*) override {
+    sparrow::rhi::PresentStatus Present(const sparrow::rhi::ISwapchain*, std::uint32_t image, const sparrow::rhi::ISemaphore* wait) override {
+        presentedImages.push_back(image);
+        presentWaits.push_back(wait);
         return presentStatus;
     }
 
     sparrow::rhi::PresentStatus presentStatus = sparrow::rhi::PresentStatus::Success;
     Result<void> submitResult;
+    bool signalOnSubmit = true;
+    int waitIdleCalls = 0;
+    int waitOnlySubmissions = 0;
+    std::vector<std::uint32_t> presentedImages;
+    std::vector<const rhi::ISemaphore*> presentWaits;
+    std::vector<const rhi::ISemaphore*> submitSignals;
 
     sparrow::Result<void> Submit(const sparrow::rhi::QueueSubmitDesc& desc) override {
         auto validation = sparrow::rhi::ValidateQueueSubmit(desc);
@@ -514,6 +533,8 @@ public:
         if (!submitResult) {
             return submitResult.ErrorValue();
         }
+        if (desc.commandLists.empty()) { ++waitOnlySubmissions; }
+        submitSignals.insert(submitSignals.end(), desc.signalSemaphores.begin(), desc.signalSemaphores.end());
         changed.Commit();
 
         for (const auto* command : desc.commandLists) {
@@ -523,7 +544,7 @@ public:
                 static_cast<FakeFence*>(desc.completionFence)->Associate(fakeCommand);
             }
         }
-        if (desc.completionFence != nullptr) {
+        if (desc.completionFence != nullptr && signalOnSubmit) {
             static_cast<FakeFence*>(desc.completionFence)->Signal();
         }
         return {};

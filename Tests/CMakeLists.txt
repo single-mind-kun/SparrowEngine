@@ -597,6 +597,17 @@ sparrow_enable_warnings(sparrow_phase2_resource_barriers)
 add_test(NAME rhi.resource-barriers COMMAND sparrow_phase2_resource_barriers)
 set_tests_properties(rhi.resource-barriers PROPERTIES LABELS "unit;contract")
 
+add_executable(sparrow_phase2_multi_frame_contexts
+    RHI/MultiFrameContextsTests.cpp
+    Fakes/RHI/FakeDevice.cpp
+    TestSupport/TestMain.cpp
+)
+target_compile_features(sparrow_phase2_multi_frame_contexts PRIVATE cxx_std_17)
+target_link_libraries(sparrow_phase2_multi_frame_contexts PRIVATE sparrow::renderer)
+sparrow_enable_warnings(sparrow_phase2_multi_frame_contexts)
+add_test(NAME rhi.multi-frame-contexts COMMAND sparrow_phase2_multi_frame_contexts)
+set_tests_properties(rhi.multi-frame-contexts PROPERTIES LABELS "unit;contract")
+
 add_executable(sparrow_phase2_binding_layouts
     RHI/BindingLayoutsTests.cpp
     Fakes/RHI/FakeDevice.cpp
@@ -635,6 +646,9 @@ add_dependencies(sparrow_vulkan_descriptor_draw_smoke sparrow_descriptor_smoke_s
 add_test(NAME vulkan.descriptor-draw-smoke COMMAND sparrow_vulkan_descriptor_draw_smoke
     "${descriptor_smoke_vert}" "${descriptor_smoke_frag}")
 set_tests_properties(vulkan.descriptor-draw-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
+add_test(NAME vulkan.upload-barrier-smoke COMMAND sparrow_vulkan_descriptor_draw_smoke
+    "${descriptor_smoke_vert}" "${descriptor_smoke_frag}" --upload-readback)
+set_tests_properties(vulkan.upload-barrier-smoke PROPERTIES LABELS "integration;gpu;smoke" TIMEOUT 30)
 
 add_executable(sparrow_vulkan_offscreen_render_smoke
     Backends/Vulkan/OffscreenRenderSmoke.cpp

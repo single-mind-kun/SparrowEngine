@@ -155,6 +155,10 @@ std::unique_ptr<VulkanQueue> VulkanDevice::CreateVulkanPresentQueue() {
     return std::make_unique<VulkanQueue>(alive_, queueMutex_, api_, commandApi_, presentQueue_, swapchainImages_.get());
 }
 
+Result<std::unique_ptr<rhi::IQueue>> VulkanDevice::CreatePresentQueue() {
+    return std::unique_ptr<rhi::IQueue>(CreateVulkanPresentQueue());
+}
+
 sparrow::Result<std::unique_ptr<sparrow::rhi::ICommandList>> VulkanDevice::CreateCommandList() {
     auto list = AllocateCommandList(*commandPool_);
     if (!list) {

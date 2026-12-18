@@ -34,6 +34,8 @@ class VulkanTexture final : public rhi::ITexture {
 public:
     const rhi::TextureDesc& Description() const override;
     VkImage Handle() const;
+    bool BelongsTo(const VulkanTextureContext* owner) const;
+    std::shared_ptr<const VulkanTextureStorage> RetainStorage() const { return storage_; }
 
 private:
     friend class VulkanTextureContext;

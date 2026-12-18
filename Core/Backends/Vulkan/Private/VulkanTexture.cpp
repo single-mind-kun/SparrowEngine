@@ -119,6 +119,9 @@ VulkanTexture::VulkanTexture(std::shared_ptr<VulkanTextureStorage> storage) : st
 
 const rhi::TextureDesc& VulkanTexture::Description() const { return storage_->desc; }
 VkImage VulkanTexture::Handle() const { return storage_->native.resource; }
+bool VulkanTexture::BelongsTo(const VulkanTextureContext* owner) const {
+    return Handle() != VK_NULL_HANDLE && storage_->owner.get() == owner;
+}
 
 struct VulkanTextureViewStorage {
     VulkanTextureViewStorage(std::shared_ptr<VulkanTextureStorage> texture, const rhi::TextureViewDesc& desc)

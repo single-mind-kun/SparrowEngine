@@ -23,4 +23,4 @@
 ## Impact
 
 - 直接前置为 P2.C07，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/UploadQueue.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/Backends/Vulkan/Private/VulkanUploadQueue.cpp`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-08-add-resource-upload-queue.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/UploadQueue.h`、`Core/RHI/Public/Sparrow/RHI/Device.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/Backends/Vulkan/Private/VulkanUploadQueue.cpp`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-08-add-resource-upload-queue.md)。

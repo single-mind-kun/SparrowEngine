@@ -11,6 +11,7 @@
 #include <Sparrow/RHI/Sampler.h>
 #include <Sparrow/RHI/ShaderModule.h>
 #include <Sparrow/RHI/Texture.h>
+#include <Sparrow/RHI/UploadQueue.h>
 
 #include <memory>
 
@@ -42,6 +43,7 @@ public:
     virtual sparrow::Result<std::unique_ptr<IShaderModule>> CreateShaderModule(const ShaderModuleDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IGraphicsPipeline>> CreateGraphicsPipeline(const GraphicsPipelineDesc& desc) = 0;
     virtual sparrow::Result<std::unique_ptr<IQueue>> CreateGraphicsQueue() = 0;
+    virtual Result<std::unique_ptr<IUploadQueue>> CreateUploadQueue() = 0;
 
 protected:
     IDevice() = default;

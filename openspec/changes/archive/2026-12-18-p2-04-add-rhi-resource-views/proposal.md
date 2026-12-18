@@ -23,4 +23,4 @@ descriptor 写入需要统一表达 sampled/storage texture 与 constant/storage
 ## Impact
 
 - 直接前置为 P2.C01，按 Phase 2 的顺序从最新 `develop` 创建功能分支。
-- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/ResourceView.h`、`Core/RHI/Public/Sparrow/RHI/Texture.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/RHI/Public/Sparrow/RHI/Buffer.h`。详细文件与测试见 [Superpowers 实施计划](../../../docs/superpowers/plans/2026-12-17-p2-04-add-rhi-resource-views.md)。
+- 代码入口包括 `Core/RHI/Public/Sparrow/RHI/ResourceView.h`、`Core/RHI/Public/Sparrow/RHI/Texture.h`、`Tests/Fakes/RHI/FakeDevice.cpp`、`Core/RHI/Public/Sparrow/RHI/Buffer.h`。详细文件与测试见 [Superpowers 实施计划](../../../../docs/superpowers/plans/2026-12-17-p2-04-add-rhi-resource-views.md)。

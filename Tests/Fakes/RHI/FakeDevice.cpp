@@ -2,6 +2,7 @@
 
 #include "FakeBackend.h"
 
+#include <limits>
 #include <utility>
 
 namespace sparrow::test {
@@ -18,17 +19,36 @@ public:
     const std::shared_ptr<const rhi::TextureDesc> storage;
 };
 
+struct FakeTextureViewStorage {
+    std::shared_ptr<const rhi::TextureDesc> texture;
+    rhi::TextureViewDesc desc;
+};
+
 class FakeTextureView final : public FakeRhiObject, public rhi::ITextureView {
 public:
     FakeTextureView(std::uint64_t owner, std::shared_ptr<const rhi::TextureDesc> texture, const rhi::TextureViewDesc& desc)
-        : FakeRhiObject(owner), texture_(std::move(texture)), desc_(desc) {}
+        : FakeRhiObject(owner),
+          storage(std::make_shared<const FakeTextureViewStorage>(FakeTextureViewStorage{std::move(texture), desc})) {}
 
-    const rhi::TextureViewDesc& Description() const override { return desc_; }
-    const rhi::TextureDesc& TextureDescription() const override { return *texture_; }
+    const rhi::TextureViewDesc& Description() const override { return storage->desc; }
+    const rhi::TextureDesc& TextureDescription() const override { return *storage->texture; }
+
+    const std::shared_ptr<const FakeTextureViewStorage> storage;
+};
+
+class FakeResourceView final : public FakeRhiObject, public rhi::IResourceView {
+public:
+    FakeResourceView(std::uint64_t owner, rhi::ResourceViewType type, std::shared_ptr<const void> storage,
+        std::optional<rhi::BufferViewDesc> range = std::nullopt)
+        : FakeRhiObject(owner), type_(type), storage_(std::move(storage)), range_(range) {}
+
+    rhi::ResourceViewType Type() const override { return type_; }
+    std::optional<rhi::BufferViewDesc> BufferRange() const override { return range_; }
 
 private:
-    std::shared_ptr<const rhi::TextureDesc> texture_;
-    rhi::TextureViewDesc desc_;
+    rhi::ResourceViewType type_;
+    std::shared_ptr<const void> storage_;
+    std::optional<rhi::BufferViewDesc> range_;
 };
 
 class FakeSampler final : public rhi::ISampler {
@@ -70,6 +90,32 @@ Result<std::unique_ptr<rhi::ITextureView>> FakeDevice::CreateTextureView(
         return validation.ErrorValue();
     }
     return std::unique_ptr<rhi::ITextureView>(std::make_unique<FakeTextureView>(ownerId_, owned->storage, desc));
+}
+
+Result<std::unique_ptr<rhi::IResourceView>> FakeDevice::CreateResourceView(
+    const rhi::ITextureView& view, rhi::ResourceViewType type) {
+    const auto* owned = dynamic_cast<const FakeTextureView*>(&view);
+    if (owned == nullptr || owned->OwnerId() != ownerId_) {
+        return Error{ErrorCode::InvalidHandle, "image view is from another device"}.WithContext("CreateResourceView");
+    }
+    if (auto result = rhi::ValidateTextureResourceView(view, type); !result) {
+        return result.ErrorValue();
+    }
+    return std::unique_ptr<rhi::IResourceView>(std::make_unique<FakeResourceView>(ownerId_, type, owned->storage));
+}
+
+Result<std::unique_ptr<rhi::IResourceView>> FakeDevice::CreateResourceView(
+    const rhi::IBuffer& buffer, const rhi::BufferViewDesc& desc) {
+    const auto* owned = dynamic_cast<const FakeBuffer*>(&buffer);
+    if (owned == nullptr || owned->OwnerId() != ownerId_ || !owned->IsValid()) {
+        return Error{ErrorCode::InvalidHandle, "buffer is invalid or from another device"}.WithContext("CreateResourceView");
+    }
+    constexpr rhi::BufferViewLimits limits{1, std::numeric_limits<std::uint64_t>::max()};
+    if (auto result = rhi::ValidateBufferResourceView(buffer, desc, limits); !result) {
+        return result.ErrorValue();
+    }
+    return std::unique_ptr<rhi::IResourceView>(
+        std::make_unique<FakeResourceView>(ownerId_, desc.type, owned->RetainStorage(), desc));
 }
 
 Result<std::unique_ptr<rhi::ISampler>> FakeDevice::CreateSampler(const rhi::SamplerDesc& desc) {

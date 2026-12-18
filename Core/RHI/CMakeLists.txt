@@ -1,6 +1,7 @@
 add_library(sparrow_rhi STATIC
     Private/BackendRegistry.cpp
     Private/RenderingCommands.cpp
+    Private/ResourceView.cpp
     Private/Sampler.cpp
     Private/Texture.cpp
 )

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/p2-04-add-rhi-resource-views/proposal.md)约定的资源视图。
+**Goal** 交付[此 change 的 OpenSpec](../../../openspec/changes/archive/2026-12-18-p2-04-add-rhi-resource-views/proposal.md)约定的资源视图。
 
 **Architecture** 纹理视图复用 C01 的 ITextureView。新增 IResourceView 区分视图类型，构造时校验并保留后端资源记录；常量和存储的设备 alignment 由后端读取。
 

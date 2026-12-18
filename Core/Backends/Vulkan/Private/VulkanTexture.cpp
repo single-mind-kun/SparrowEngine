@@ -127,22 +127,35 @@ VulkanTexture::VulkanTexture(std::shared_ptr<VulkanTextureStorage> storage) : st
 const rhi::TextureDesc& VulkanTexture::Description() const { return storage_->desc; }
 VkImage VulkanTexture::Handle() const { return storage_->image; }
 
-VulkanTextureView::VulkanTextureView(std::shared_ptr<VulkanTextureStorage> texture, const rhi::TextureViewDesc& desc)
-    : texture_(std::move(texture)), desc_(desc) {}
+struct VulkanTextureViewStorage {
+    VulkanTextureViewStorage(std::shared_ptr<VulkanTextureStorage> texture, const rhi::TextureViewDesc& desc)
+        : texture(std::move(texture)), desc(desc) {}
 
-VulkanTextureView::~VulkanTextureView() {
-    std::lock_guard<std::mutex> lock(texture_->owner->mutex_);
-    texture_->owner->views_.erase(this);
-    DestroyNative();
-}
-
-const rhi::TextureDesc& VulkanTextureView::TextureDescription() const { return texture_->desc; }
-bool VulkanTextureView::BelongsTo(const VulkanTextureContext* owner) const { return texture_->owner.get() == owner; }
-
-void VulkanTextureView::DestroyNative() {
-    if (view_ != VK_NULL_HANDLE) {
-        texture_->owner->api_.DestroyImageView(texture_->owner->device_, std::exchange(view_, VK_NULL_HANDLE));
+    ~VulkanTextureViewStorage() {
+        std::lock_guard<std::mutex> lock(texture->owner->mutex_);
+        texture->owner->views_.erase(this);
+        DestroyNative();
     }
+
+    void DestroyNative() {
+        if (view != VK_NULL_HANDLE) {
+            texture->owner->api_.DestroyImageView(texture->owner->device_, std::exchange(view, VK_NULL_HANDLE));
+        }
+    }
+
+    std::shared_ptr<VulkanTextureStorage> texture;
+    rhi::TextureViewDesc desc;
+    VkImageView view = VK_NULL_HANDLE;
+};
+
+VulkanTextureView::VulkanTextureView(std::shared_ptr<VulkanTextureViewStorage> storage)
+    : storage_(std::move(storage)) {}
+
+const rhi::TextureViewDesc& VulkanTextureView::Description() const { return storage_->desc; }
+const rhi::TextureDesc& VulkanTextureView::TextureDescription() const { return storage_->texture->desc; }
+VkImageView VulkanTextureView::Handle() const { return storage_->view; }
+bool VulkanTextureView::BelongsTo(const VulkanTextureContext* owner) const {
+    return Handle() != VK_NULL_HANDLE && storage_->texture->owner.get() == owner;
 }
 
 VulkanTextureContext::VulkanTextureContext(IVulkanTextureApi& api, IVulkanBufferApi& memoryApi, VkDevice device,
@@ -250,18 +263,18 @@ Result<std::unique_ptr<rhi::ITextureView>> VulkanTextureContext::CreateView(
     info.subresourceRange.baseArrayLayer = desc.firstLayer;
     info.subresourceRange.layerCount = desc.layerCount;
 
-    auto view = std::unique_ptr<VulkanTextureView>(new VulkanTextureView(vulkanTexture->storage_, desc));
+    auto storage = std::make_shared<VulkanTextureViewStorage>(vulkanTexture->storage_, desc);
     VkImageView native = VK_NULL_HANDLE;
     const auto result = api_.CreateImageView(device_, &info, &native);
     if (result != VK_SUCCESS) {
         return NativeError("vkCreateImageView", result);
     }
-    view->view_ = native;
+    storage->view = native;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        views_.insert(view.get());
+        views_.insert(storage.get());
     }
-    return std::unique_ptr<rhi::ITextureView>(std::move(view));
+    return std::unique_ptr<rhi::ITextureView>(new VulkanTextureView(std::move(storage)));
 }
 
 void VulkanTextureContext::Close() {
